@@ -1,4 +1,5 @@
--- One row per calendar date. Gulf weekend is Friday and Saturday.
+-- One row per calendar date. Weekend days come from var weekend_day_numbers (Fri-Sat by default,
+-- as simulated; the UAE has used Sat-Sun since 2022, Saudi Arabia keeps Fri-Sat).
 with spine as (
     {{ dbt_utils.date_spine(
         datepart='day',
@@ -18,5 +19,5 @@ select
     cast(extract(year from date_day) as integer) as year_number,
     cast(extract(month from date_day) as integer) as month_number,
     cast(dayofweek(date_day) as integer) as day_of_week_number,  -- 0 = Sunday
-    cast(dayofweek(date_day) in (5, 6) as boolean) as is_gulf_weekend
+    cast(dayofweek(date_day) in ({{ var('weekend_day_numbers') | join(', ') }}) as boolean) as is_weekend
 from dates

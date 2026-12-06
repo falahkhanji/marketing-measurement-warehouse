@@ -2,7 +2,7 @@
 version: 2
 models:
   - name: dim_date
-    description: One row per calendar date, {{ var('calendar_start') }} to {{ var('calendar_end') }} (exclusive). Gulf weekend is Friday and Saturday.
+    description: One row per calendar date, {{ var('calendar_start') }} to {{ var('calendar_end') }} (exclusive). Weekend days come from var weekend_day_numbers.
     config:
       contract:
         enforced: true
@@ -30,9 +30,9 @@ models:
       - name: day_of_week_number
         data_type: integer
         description: Day of week, 0 = Sunday to 6 = Saturday.
-      - name: is_gulf_weekend
+      - name: is_weekend
         data_type: boolean
-        description: True on Friday and Saturday.
+        description: True on the days in var weekend_day_numbers (Friday and Saturday by default).
   - name: dim_channel
     description: One row per marketing channel, from seeds/channels.csv (reference data).
     config:
@@ -320,7 +320,7 @@ models:
                 field: campaign_id
       - name: match_method
         data_type: varchar
-        description: 'How the order was tied to marketing: gclid, fbclid, utm, ga_client_id, appsflyer_id or unmatched.'
+        description: 'Strongest id supporting the channel (last non-direct touch): gclid, fbclid or utm when the checkout metadata agrees, ga_client_id when only GA4 does, appsflyer_id for app orders, unmatched when nothing does.'
         data_tests:
           - not_null
           - accepted_values:
@@ -334,7 +334,7 @@ models:
                   - unmatched
       - name: unmatched_reason
         data_type: varchar
-        description: 'Why an order is unmatched: no_tags_and_no_ga_client_id, no_known_session_channel_in_window,
+        description: 'Why an order is unmatched: no_tags_and_no_ga_client_id, no_session_in_window,
           no_appsflyer_id, appsflyer_id_not_in_installs.'
       - name: matched_session_key
         data_type: varchar
@@ -532,8 +532,7 @@ models:
         description: Last event, UTC.
       - name: session_channel
         data_type: varchar
-        description: Channel from the session's UTMs or click ids; untagged when it has neither and isn't the user's
-          first session.
+        description: Channel from the session's UTMs or click ids, then its landing page_referrer; direct when it has neither.
         data_tests:
           - not_null
           - relationships:

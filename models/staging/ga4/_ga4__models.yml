@@ -20,6 +20,8 @@ models:
         data_tests: [not_null]
       - name: ga_session_id
         data_tests: [not_null]
+      - name: page_referrer
+        description: URL of the referring page, sent on a session's landing events (first_visit, session_start, page_view). Absent for direct visits and email.
       - name: transaction_id
         description: Storefront order id on purchase events.
         data_tests:

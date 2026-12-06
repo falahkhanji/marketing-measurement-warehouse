@@ -123,6 +123,7 @@ class Generator:
         self.rnd = random.Random(cfg["seed"])
         self.ids = Ids(self.rnd)
         self.tz = ZoneInfo(cfg["company"]["business_timezone"])
+        self.weekend_days = self._weekend_days()
         self.start = date.fromisoformat(cfg["window"]["start_date"])
         self.days = [self.start + timedelta(days=i) for i in range(cfg["window"]["days"])]
         self.cutoff = datetime.combine(self.days[-1] + timedelta(days=1), datetime.min.time(), self.tz)
@@ -155,6 +156,10 @@ class Generator:
         self._build_campaigns()
 
     # ------------------------------------------------------------------ setup
+    def _weekend_days(self) -> set[int]:
+        names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        return {names.index(x) for x in self.cfg["calendar"]["weekend_days"]}
+
     def _build_fx(self):
         f = self.cfg["fx"]
         for d in self.days + [self.days[-1] + timedelta(days=i) for i in range(1, 40)]:
@@ -255,7 +260,7 @@ class Generator:
     def simulate(self):
         s = self.cfg["ad_structure"]
         for di, d in enumerate(self.days):
-            weekend = d.weekday() in (4, 5)  # Fri, Sat
+            weekend = d.weekday() in self.weekend_days
             sessions = []
             for c in self.campaigns:
                 if not self.active(c, di):
@@ -377,14 +382,26 @@ class Generator:
         if v.customer_id:
             cvr *= vcfg["existing_customer_cvr_multiplier"]
         converts = self.rnd.random() < cvr
-        self._ga4_session(v, ts, utm, gclid, fbclid, source, converts)
+        self._ga4_session(v, ts, utm, gclid, fbclid, source, converts, self._referrer(kind, utm))
         if converts:
             order_ts = ts + timedelta(minutes=int(self.np.integers(3, 35)))
             if order_ts < self.cutoff:
                 self._web_order(v, order_ts)
 
     # ------------------------------------------------------------------ GA4
-    def _ga4_session(self, v, ts, utm, gclid, fbclid, source, converts):
+    @staticmethod
+    def _referrer(kind: str, utm: dict) -> str | None:
+        """page_referrer GA4 records on a session's landing page. Direct visits and email
+        (mail apps strip it) send none. No randomness, so the rest of the dataset is unchanged."""
+        if kind == "paid":
+            if utm.get("utm_source") == "google":
+                return "https://www.google.com/"
+            return "https://l.instagram.com/" if utm.get("utm_source") == "instagram" else "https://l.facebook.com/"
+        return {"organic_search": "https://www.google.com/",
+                "referral": "https://blog.example.org/",
+                "organic_social": "https://l.instagram.com/"}.get(kind)
+
+    def _ga4_session(self, v, ts, utm, gclid, fbclid, source, converts, referrer=None):
         sid = int(ts.timestamp())
         q = dict(utm)
         if gclid:
@@ -402,7 +419,7 @@ class Generator:
             cts["gclid"] = gclid
         if source and not utm:
             cts.setdefault("manual_source", None)
-        self._session_ctx = {"v": v, "sid": sid, "landing": landing, "cts": cts or None, "t": ts}
+        self._session_ctx = {"v": v, "sid": sid, "landing": landing, "cts": cts or None, "t": ts, "referrer": referrer}
         names = []
         if v.session_number == 1:
             names.append("first_visit")
@@ -428,6 +445,8 @@ class Generator:
                                                else f"{SITE}/{'checkout' if 'checkout' in name or name == 'purchase' else 'products/item'}"}},
             {"key": "engaged_session_event", "value": {"int_value": 1}},
         ]
+        if ctx.get("referrer") and name in ("first_visit", "session_start", "page_view"):
+            params.append({"key": "page_referrer", "value": {"string_value": ctx["referrer"]}})
         for k, val in (extra_params or {}).items():
             params.append({"key": k, "value": {"string_value": val} if isinstance(val, str) else {"double_value": val}})
         local = ts.astimezone(self.tz)

@@ -67,6 +67,12 @@ Ad exports are aggregates by day and ad. They join to orders only through campai
 | iOS attribution loss | 55% of iOS paid installs show as organic in AppsFlyer | Platform-reported installs exceed AppsFlyer-attributed ones |
 | Refund timing | Refunds land 2 to 21 days after the charge; late-window refunds fall after the cutoff | Net revenue changes after the order date |
 
+## Weekend
+
+The generator lifts spend and traffic on `calendar.weekend_days` in `generator/config.yaml`, set to Friday and Saturday. Saudi Arabia still uses that weekend; the UAE moved to Saturday and Sunday in 2022. The simulation keeps Friday and Saturday for both markets. To follow the UAE rule, set `weekend_days: [Sat, Sun]`, regenerate, and set the dbt var `weekend_day_numbers` to `[6, 0]`.
+
+GA4 sessions carry `page_referrer` on their landing events (search engine for organic search, `l.instagram.com` or `l.facebook.com` for social, the referring site for referrals, the ad platform for paid clicks). Direct and email visits send none.
+
 ## Column notes worth knowing
 
 - `stripe.*.created` is Unix epoch seconds (UTC). `amount` is in minor units (fils or cents). `currency` is lower case, as Stripe returns it.

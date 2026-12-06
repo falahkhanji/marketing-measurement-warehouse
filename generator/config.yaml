@@ -10,6 +10,13 @@ company:
   base_currency: AED
   business_timezone: Asia/Dubai
 
+# Which days get the weekend lift in spend and traffic. The UAE moved its weekend to
+# Saturday-Sunday in 2022; Saudi Arabia keeps Friday-Saturday. This simulation keeps
+# Friday-Saturday for both markets (the values it was first generated with). Change to
+# [Sat, Sun] to follow the UAE rule; the dbt var weekend_day_numbers should match.
+calendar:
+  weekend_days: [Fri, Sat]
+
 window:
   start_date: "2026-09-01"   # local business date, Asia/Dubai
   days: 90                   # 2026-09-01 to 2026-11-29
@@ -80,7 +87,7 @@ ad_structure:
   ad_groups_per_campaign: 2
   ads_per_ad_group: 2
   budget_daily_noise: 0.12        # multiplicative noise on spend
-  weekend_multiplier: 1.15        # Fri-Sat in the Gulf
+  weekend_multiplier: 1.15        # applied on calendar.weekend_days
   click_to_session_rate: 0.88     # share of paid clicks that land as a GA4 session
 
 # Non-paid web traffic, sessions per day.

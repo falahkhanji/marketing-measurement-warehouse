@@ -22,6 +22,8 @@ vars:
   calendar_end: "2027-02-01"      # exclusive
   attribution_window_days: 30     # matches the storefront's cookie window
   sessions_lookback_days: 3       # incremental reprocessing window for fct_sessions
+  weekend_day_numbers: [5, 6]     # 0 = Sunday. Fri-Sat, matching generator/config.yaml calendar.weekend_days.
+                                  # The UAE has used Sat-Sun ([6, 0]) since 2022; Saudi Arabia keeps Fri-Sat.
 
 models:
   wadi_weft:
