@@ -57,6 +57,9 @@ jobs:
       - name: Validate semantic layer
         run: mf validate-configs
 
+      - name: Run the ten business analyses
+        run: python scripts/run_analyses.py
+
       - name: dbt docs generate
         run: dbt docs generate
 

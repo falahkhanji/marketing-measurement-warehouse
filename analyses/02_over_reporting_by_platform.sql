@@ -1,5 +1,8 @@
--- How much more do the ad platforms claim than Stripe verifies? Whole window, web purchases.
+-- Q2. How many more web purchases do Google and Meta claim than Stripe verifies for them?
+-- Whole window. The last row (channel null) is both platforms together.
 -- SYNTHETIC data: the answer is a property of the simulation.
+-- The two platforms claim some of the same orders, so their claims add up to more than the
+-- orders that exist. Verified orders use one rule for everyone: last non-direct touch, 30 days.
 select
     channel,
     sum(platform_reported_web_purchases) as claimed_purchases,
