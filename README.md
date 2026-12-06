@@ -22,10 +22,12 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python generator/generate.py           # SYNTHETIC source files in data/
 python load/duckdb/load_raw.py         # lands them in warehouse/raw.duckdb, with _file, _line and _loaded_at
-dbt deps && dbt build                  # staging models and tests in warehouse/analytics.duckdb
+dbt deps && dbt build                  # models, snapshot, data and unit tests in warehouse/analytics.duckdb
 ```
 
-`profiles.yml` in this folder holds the DuckDB target and no secrets. The dbt sources point at a database called `raw`, which is the attached `warehouse/raw.duckdb` locally and the RAW database on Snowflake, so the same models run on both. The Snowflake versions of the cross-database macros in `macros/cross_db/` are written but haven't been run yet.
+Optional tools: `pip install -r requirements-dev.txt`, then `sqlfluff lint models tests analyses`, `pre-commit install`, and `mf query --metrics over_reporting_ratio,verified_roas,platform_roas --group-by channel` for the semantic layer metrics. `.github/workflows/dbt-ci.yml` runs the same steps on every pull request.
+
+`profiles.yml` in this folder holds the DuckDB target and no secrets. The dbt sources point at a database called `raw`, which is the attached `warehouse/raw.duckdb` locally and the RAW database on Snowflake, so the same models run on both. The Snowflake versions of the cross-database macros in `macros/cross_db/` are written but haven't been run yet, and some intermediate models use `qualify`, `max_by` and `min_by`, which DuckDB and Snowflake support but BigQuery handles differently.
 
 ## What the simulation built in (seed 20261206)
 

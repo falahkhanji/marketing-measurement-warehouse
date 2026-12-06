@@ -19,7 +19,7 @@ apply_dbt_builtins = True
 tab_space_size = 4
 indented_joins = False
 indented_using_on = True
-allow_implicit_indents = True
+implicit_indents = allow
 
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = lower
