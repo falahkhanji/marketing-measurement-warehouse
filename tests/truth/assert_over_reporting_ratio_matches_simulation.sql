@@ -1,4 +1,4 @@
-{{ config(severity='warn', enabled=(target.type == 'duckdb'), tags=['simulation_truth']) }}
+{{ config(severity='error', enabled=(target.type == 'duckdb'), tags=['simulation_truth']) }}
 -- The ratio of platform-claimed to verified paid web orders should reproduce the over-reporting
 -- the generator built in (data/_truth/summary.json), within 0.005.
 with truth as (
@@ -13,6 +13,8 @@ warehouse as (
     from {{ ref('fct_channel_reconciliation') }}
 )
 
-select truth.truth_ratio, round(warehouse.warehouse_ratio, 4) as warehouse_ratio
+select
+    truth.truth_ratio,
+    round(warehouse.warehouse_ratio, 4) as warehouse_ratio
 from truth cross join warehouse
 where abs(truth.truth_ratio - warehouse.warehouse_ratio) > 0.005

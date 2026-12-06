@@ -10,9 +10,9 @@ deduplicated as (
     select *
     from source
     qualify row_number() over (
-        partition by day, ad_id
-        order by length(_file), _file, _loaded_at
-    ) = 1
+            partition by day, ad_id
+            order by length(_file), _file, _loaded_at
+        ) = 1
 )
 
 select

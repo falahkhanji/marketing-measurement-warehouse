@@ -1,0 +1,202 @@
+# dbt Semantic Layer (MetricFlow) definitions. SYNTHETIC data: metric values are properties of
+# the simulation, not business findings. dim_date is the time spine (see _marts.yml).
+#
+# Grouped by channel, ROAS and CAC are per channel. Ungrouped, verified ROAS divides ALL Stripe
+# revenue (organic included) by paid spend, which is a blended return, not a paid one.
+
+semantic_models:
+  - name: channel_reconciliation
+    description: Daily platform claims, spend and Stripe-verified outcomes per channel (fct_channel_reconciliation).
+    model: ref('fct_channel_reconciliation')
+    defaults:
+      agg_time_dimension: date_day
+    primary_entity: channel_day
+    entities:
+      - name: channel
+        type: foreign
+        expr: channel
+    dimensions:
+      - name: date_day
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: spend_aed
+        agg: sum
+        description: Ad spend, AED.
+      - name: web_spend_aed
+        agg: sum
+        description: Spend on web campaigns, AED.
+      - name: verified_net_revenue_aed
+        agg: sum
+        description: Stripe net revenue (after refunds), AED, all orders.
+      - name: verified_web_net_revenue_aed
+        agg: sum
+        description: Stripe net revenue of web orders, AED.
+      - name: platform_reported_web_revenue_aed
+        agg: sum
+        description: Purchase value the ad platforms claim for web campaigns, AED.
+      - name: platform_reported_web_purchases
+        agg: sum
+        description: Purchases the ad platforms claim for web campaigns.
+      - name: verified_web_orders
+        agg: sum
+        description: Stripe-verified web orders tied to the channel.
+      - name: verified_new_customers
+        agg: sum
+        description: Customers whose first order is tied to the channel.
+
+  - name: channels
+    description: Channel attributes (dim_channel).
+    model: ref('dim_channel')
+    entities:
+      - name: channel
+        type: primary
+        expr: channel
+    dimensions:
+      - name: channel_group
+        type: categorical
+      - name: is_paid
+        type: categorical
+      - name: ad_platform
+        type: categorical
+
+  - name: orders
+    description: Stripe-verified orders (fct_orders).
+    model: ref('fct_orders')
+    defaults:
+      agg_time_dimension: order_date
+    entities:
+      - name: order
+        type: primary
+        expr: order_id
+      - name: customer
+        type: foreign
+        expr: customer_id
+      - name: channel
+        type: foreign
+        expr: channel
+    dimensions:
+      - name: order_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: order_surface
+        type: categorical
+      - name: match_method
+        type: categorical
+      - name: country_code
+        type: categorical
+      - name: is_first_order
+        type: categorical
+    measures:
+      - name: order_count
+        agg: sum
+        expr: "1"
+        description: Orders.
+      - name: order_net_revenue_aed
+        agg: sum
+        expr: net_amount_aed
+        description: Stripe net revenue, AED.
+
+metrics:
+  - name: spend
+    label: Spend (AED)
+    description: Ad spend across Google Ads, Meta Ads and Apple Search Ads, converted to AED.
+    type: simple
+    type_params:
+      measure: spend_aed
+
+  - name: stripe_net_revenue
+    label: Stripe net revenue (AED)
+    description: Revenue Stripe actually received, net of refunds, in AED.
+    type: simple
+    type_params:
+      measure: verified_net_revenue_aed
+
+  - name: platform_reported_revenue
+    label: Platform-reported revenue (AED)
+    description: Purchase value the ad platforms claim for web campaigns, in AED. Google includes its modelled conversions.
+    type: simple
+    type_params:
+      measure: platform_reported_web_revenue_aed
+
+  - name: verified_roas
+    label: Verified ROAS
+    description: Stripe net revenue of web orders tied to a channel, divided by that channel's web campaign spend.
+    type: ratio
+    type_params:
+      numerator: verified_web_net_revenue
+      denominator: web_spend
+
+  - name: platform_roas
+    label: Platform ROAS
+    description: Revenue the platforms claim for web campaigns, divided by web campaign spend.
+    type: ratio
+    type_params:
+      numerator: platform_reported_revenue
+      denominator: web_spend
+
+  - name: cac
+    label: CAC (AED)
+    description: Spend divided by customers whose first order is tied to the channel. App and web spend both count.
+    type: ratio
+    type_params:
+      numerator: spend
+      denominator: verified_new_customers
+
+  - name: over_reporting_ratio
+    label: Over-reporting ratio
+    description: >
+      Purchases the platforms claim for web campaigns, divided by Stripe-verified web orders tied to
+      Google Ads or Meta Ads. 1.0 means claims match reality. The simulation built in 1.547.
+    type: ratio
+    type_params:
+      numerator: platform_reported_web_purchases
+      denominator:
+        name: verified_web_orders
+        filter: |
+          {{ Entity('channel') }} in ('google_ads', 'meta_ads')
+
+  # building blocks for the ratios
+  - name: web_spend
+    label: Web campaign spend (AED)
+    description: Spend on web campaigns, AED.
+    type: simple
+    type_params:
+      measure: web_spend_aed
+
+  - name: verified_web_net_revenue
+    label: Verified web net revenue (AED)
+    description: Stripe net revenue of web orders, AED.
+    type: simple
+    type_params:
+      measure: verified_web_net_revenue_aed
+
+  - name: platform_reported_web_purchases
+    label: Platform-reported web purchases
+    description: Purchases the platforms claim for web campaigns.
+    type: simple
+    type_params:
+      measure: platform_reported_web_purchases
+
+  - name: verified_web_orders
+    label: Verified web orders
+    description: Stripe-verified web orders.
+    type: simple
+    type_params:
+      measure: verified_web_orders
+
+  - name: verified_new_customers
+    label: Verified new customers
+    description: Customers whose first order is tied to a channel.
+    type: simple
+    type_params:
+      measure: verified_new_customers
+
+  - name: order_count
+    label: Orders
+    description: Stripe-verified orders.
+    type: simple
+    type_params:
+      measure: order_count

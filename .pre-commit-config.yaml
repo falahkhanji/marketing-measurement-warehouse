@@ -1,0 +1,24 @@
+# Install once with: pre-commit install
+# The sqlfluff hook runs the venv's sqlfluff (activate .venv first) so it uses the same dbt
+# templater, adapter and packages as the project.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^validate/last_run\.txt$  # generated report
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: sqlfluff-lint
+        name: sqlfluff lint (dbt templater)
+        entry: sqlfluff lint
+        language: system
+        types: [sql]
+        files: ^(models|tests|analyses)/
+        require_serial: true

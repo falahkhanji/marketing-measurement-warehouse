@@ -1,0 +1,73 @@
+# Builds the whole warehouse on DuckDB from scratch: generate the SYNTHETIC data, validate it,
+# load it, then lint and dbt build. No cloud account or secrets needed.
+name: dbt CI (DuckDB)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dbt-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DBT_PROFILES_DIR: ${{ github.workspace }}
+      DBT_TARGET: duckdb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Generate synthetic data
+        run: python generator/generate.py
+
+      - name: Validate generated data (23 checks)
+        run: python validate/validate.py
+
+      - name: Load raw files into DuckDB
+        run: python load/duckdb/load_raw.py
+
+      - name: dbt deps
+        run: dbt deps
+
+      - name: Lint SQL
+        run: sqlfluff lint models tests analyses
+
+      - name: dbt build (models, seeds, snapshot, data and unit tests)
+        run: dbt build
+
+      - name: Validate semantic layer
+        run: mf validate-configs
+
+      - name: dbt docs generate
+        run: dbt docs generate
+
+      - name: Keep dbt artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dbt-target
+          path: |
+            target/manifest.json
+            target/run_results.json
+            target/catalog.json
+            target/index.html
+          retention-days: 7

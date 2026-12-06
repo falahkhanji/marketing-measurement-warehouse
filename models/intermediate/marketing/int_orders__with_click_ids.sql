@@ -39,7 +39,10 @@ ga4_purchases as (
 ),
 
 click_view as (
-    select gclid, campaign_id from {{ ref('stg_google_ads__click_view') }}
+    select
+        gclid,
+        campaign_id
+    from {{ ref('stg_google_ads__click_view') }}
 ),
 
 installs as (
@@ -51,10 +54,16 @@ sessions as (
 ),
 
 campaign_lookup as (
-    select distinct platform, campaign_name as lookup_value, campaign_id
+    select distinct
+        platform,
+        campaign_name as lookup_value,
+        campaign_id
     from {{ ref('int_ad_spend__unioned') }}
     union
-    select distinct platform, campaign_id as lookup_value, campaign_id
+    select distinct
+        platform,
+        campaign_id as lookup_value,
+        campaign_id
     from {{ ref('int_ad_spend__unioned') }}
 ),
 
@@ -101,8 +110,8 @@ window_sessions as (
     from base
     inner join sessions
         on sessions.user_pseudo_id = base.ga_client_id
-        and sessions.session_start_at <= base.ordered_at
-        and sessions.session_start_at > {{ dbt.dateadd('day', -1 * var('attribution_window_days'), 'base.ordered_at') }}
+            and sessions.session_start_at <= base.ordered_at
+            and sessions.session_start_at > {{ dbt.dateadd('day', -1 * var('attribution_window_days'), 'base.ordered_at') }}
     where base.order_platform = 'web'
 ),
 
@@ -111,14 +120,14 @@ last_non_direct_session as (
     select *
     from window_sessions
     where session_channel <> 'direct'
-    qualify row_number() over (partition by order_id order by session_start_at desc, session_key) = 1
+    qualify row_number() over (partition by order_id order by session_start_at desc, session_key asc) = 1
 ),
 
 last_direct_session as (
     select *
     from window_sessions
     where session_channel = 'direct'
-    qualify row_number() over (partition by order_id order by session_start_at desc, session_key) = 1
+    qualify row_number() over (partition by order_id order by session_start_at desc, session_key asc) = 1
 ),
 
 decided as (
@@ -133,8 +142,12 @@ decided as (
         {{ channel_from_appsflyer('installs.media_source') }} as appsflyer_channel,
         installs.campaign_id as appsflyer_campaign_id,
         case
-            when base.order_platform <> 'web' then
-                case when installs.appsflyer_id is not null then {{ channel_from_appsflyer('installs.media_source') }} else 'unattributed' end
+            when base.order_platform <> 'web'
+                then
+                    case
+                        when installs.appsflyer_id is not null then {{ channel_from_appsflyer('installs.media_source') }} else
+                            'unattributed'
+                    end
             when nd.session_key is not null then nd.session_channel
             when base.metadata_channel is not null then base.metadata_channel
             when d.session_key is not null then 'direct'
@@ -151,8 +164,9 @@ methoded as (
     select
         decided.*,
         case
-            when order_platform <> 'web' then
-                case when install_appsflyer_id is not null then 'appsflyer_id' else 'unmatched' end
+            when order_platform <> 'web'
+                then
+                    case when install_appsflyer_id is not null then 'appsflyer_id' else 'unmatched' end
             when channel = 'unattributed' then 'unmatched'
             when channel = metadata_channel and gclid_campaign_id is not null then 'gclid'
             when channel = metadata_channel and fbclid is not null then 'fbclid'
@@ -177,8 +191,9 @@ select
     methoded.match_method,
     case
         when methoded.match_method <> 'unmatched' then null
-        when methoded.order_platform <> 'web' then
-            case when methoded.appsflyer_id is null then 'no_appsflyer_id' else 'appsflyer_id_not_in_installs' end
+        when methoded.order_platform <> 'web'
+            then
+                case when methoded.appsflyer_id is null then 'no_appsflyer_id' else 'appsflyer_id_not_in_installs' end
         when methoded.ga_client_id is null then 'no_tags_and_no_ga_client_id'
         else 'no_session_in_window'
     end as unmatched_reason,
@@ -201,4 +216,4 @@ select
 from methoded
 left join campaign_lookup
     on campaign_lookup.platform = methoded.channel
-    and campaign_lookup.lookup_value = methoded.campaign_lookup_value
+        and campaign_lookup.lookup_value = methoded.campaign_lookup_value

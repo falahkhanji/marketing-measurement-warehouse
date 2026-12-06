@@ -10,7 +10,10 @@ orders as (
 ),
 
 shop_orders as (
-    select order_id, country_code from {{ ref('stg_shop__orders') }}
+    select
+        order_id,
+        country_code
+    from {{ ref('stg_shop__orders') }}
 )
 
 select
@@ -23,7 +26,8 @@ select
     cast(orders.order_platform as varchar) as order_platform,
     cast(case when orders.order_platform = 'web' then 'web' else 'app' end as varchar) as order_surface,
     cast(shop_orders.country_code as varchar) as country_code,
-    cast(row_number() over (partition by orders.customer_id order by orders.ordered_at, orders.order_id) = 1 as boolean) as is_first_order,
+    cast(row_number() over (partition by orders.customer_id order by orders.ordered_at, orders.order_id) = 1 as boolean)
+        as is_first_order,
     cast(orders.channel as varchar) as channel,
     cast(orders.campaign_id as varchar) as campaign_id,
     cast(orders.match_method as varchar) as match_method,

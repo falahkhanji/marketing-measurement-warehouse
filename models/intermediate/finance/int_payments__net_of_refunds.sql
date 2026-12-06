@@ -54,14 +54,15 @@ select
     joined.*,
     joined.gross_amount - joined.refunded_amount as net_amount,
     {{ convert_currency('joined.gross_amount', 'fx_from.units_per_usd', 'fx_aed.units_per_usd') }} as gross_amount_aed,
-    {{ convert_currency('joined.gross_amount - joined.refunded_amount', 'fx_from.units_per_usd', 'fx_aed.units_per_usd') }} as net_amount_aed,
+    {{ convert_currency('joined.gross_amount - joined.refunded_amount', 'fx_from.units_per_usd', 'fx_aed.units_per_usd') }}
+        as net_amount_aed,
     {{ convert_currency('joined.gross_amount', 'fx_from.units_per_usd', '1') }} as gross_amount_usd,
     {{ convert_currency('joined.gross_amount - joined.refunded_amount', 'fx_from.units_per_usd', '1') }} as net_amount_usd,
     joined.dispute_status is not null as has_dispute
 from joined
 left join fx as fx_from
     on fx_from.rate_date = joined.charge_date
-    and fx_from.currency = joined.currency
+        and fx_from.currency = joined.currency
 left join fx as fx_aed
     on fx_aed.rate_date = joined.charge_date
-    and fx_aed.currency = 'AED'
+        and fx_aed.currency = 'AED'

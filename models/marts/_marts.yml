@@ -6,9 +6,12 @@ models:
     config:
       contract:
         enforced: true
+    time_spine:
+      standard_granularity_column: date_day
     columns:
       - name: date_day
         data_type: date
+        granularity: day
         description: Calendar date. Primary key.
         constraints:
           - type: not_null
@@ -616,6 +619,9 @@ models:
       - name: spend_usd
         data_type: decimal(18,2)
         description: Ad spend, USD.
+      - name: web_spend_aed
+        data_type: decimal(18,2)
+        description: Spend on web campaigns only, AED. The base for platform and verified web ROAS.
       - name: platform_reported_web_purchases
         data_type: decimal(18,2)
         description: Purchases the platform claims for web campaigns.
@@ -646,6 +652,9 @@ models:
       - name: verified_net_revenue_aed
         data_type: decimal(18,2)
         description: Stripe net revenue of all orders, AED.
+      - name: verified_new_customers
+        data_type: bigint
+        description: Customers whose first order is tied to this channel (web and app). The base for CAC.
       - name: platform_reported_installs
         data_type: decimal(18,2)
         description: Installs the platform claims for app campaigns.

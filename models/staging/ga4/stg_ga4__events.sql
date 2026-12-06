@@ -43,7 +43,8 @@ parsed as (
 )
 
 select
-    {{ dbt_utils.generate_surrogate_key(['user_pseudo_id', 'ga_session_id', 'event_timestamp_micros', 'event_name']) }} as event_id,
+    {{ dbt_utils.generate_surrogate_key(['user_pseudo_id', 'ga_session_id', 'event_timestamp_micros', 'event_name']) }}
+        as event_id,
     {{ parse_yyyymmdd('event_date_text') }} as event_date,
     {{ epoch_to_utc('event_timestamp_micros', unit='microseconds') }} as event_at,
     event_name,

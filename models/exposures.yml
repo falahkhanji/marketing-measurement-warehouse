@@ -1,0 +1,36 @@
+version: 2
+
+# Downstream uses of the marts. Both are later projects in the portfolio and not built yet.
+exposures:
+  - name: measurement_dashboard
+    label: Marketing measurement dashboard
+    type: dashboard
+    maturity: low
+    description: >
+      Planned (portfolio project 4): spend, Stripe-verified revenue, verified vs platform ROAS and
+      over-reporting by channel, built on the marts and the semantic layer. Uses SYNTHETIC data.
+    owner:
+      name: Falah Khanji
+    depends_on:
+      - ref('fct_channel_reconciliation')
+      - ref('fct_orders')
+      - ref('fct_ad_spend_daily')
+      - ref('dim_campaign')
+      - ref('dim_channel')
+      - ref('dim_date')
+
+  - name: budget_ai_agent
+    label: AI agent on the marketing data
+    type: application
+    maturity: low
+    description: >
+      Planned (portfolio project 5): an agent that answers marketing questions over MCP by reading
+      the marts and querying the semantic layer metrics, with read-only access. Uses SYNTHETIC data.
+    owner:
+      name: Falah Khanji
+    depends_on:
+      - ref('fct_channel_reconciliation')
+      - ref('fct_orders')
+      - ref('fct_platform_reported_conversions')
+      - ref('dim_customer')
+      - ref('dim_campaign')

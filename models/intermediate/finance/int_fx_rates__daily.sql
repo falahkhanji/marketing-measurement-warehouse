@@ -19,7 +19,11 @@ currencies as (
 ),
 
 quotes as (
-    select rate_date, currency, units_per_usd from {{ ref('fx_rates_daily') }}
+    select
+        rate_date,
+        currency,
+        units_per_usd
+    from {{ ref('fx_rates_daily') }}
 ),
 
 filled as (
@@ -39,7 +43,7 @@ filled as (
     cross join currencies as c
     left join quotes as q
         on q.rate_date = d.rate_date
-        and q.currency = c.currency
+            and q.currency = c.currency
 )
 
 select

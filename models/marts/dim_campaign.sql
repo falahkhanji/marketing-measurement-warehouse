@@ -63,7 +63,9 @@ campaign_activity as (
 ),
 
 platform_last_day as (
-    select platform, max(date_day) as platform_last_reported_date
+    select
+        platform,
+        max(date_day) as platform_last_reported_date
     from spend
     group by 1
 ),
@@ -76,7 +78,11 @@ dated as (
 )
 
 select
-    cast({{ dbt_utils.generate_surrogate_key(['dated.platform', 'dated.campaign_id', 'dated.campaign_name', 'dated.valid_from']) }} as varchar) as campaign_version_key,
+    cast(
+        {{ dbt_utils.generate_surrogate_key([
+            'dated.platform', 'dated.campaign_id', 'dated.campaign_name', 'dated.valid_from'
+        ]) }} as varchar
+    ) as campaign_version_key,
     cast(dated.platform as varchar) as platform,
     cast(dated.campaign_id as varchar) as campaign_id,
     cast(dated.version_number as integer) as version_number,

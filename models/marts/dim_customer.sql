@@ -43,7 +43,8 @@ select
     cast(coalesce(first_orders.order_count, 0) as bigint) as order_count,
     cast(coalesce(first_orders.lifetime_net_revenue_aed, 0) as decimal(18, 2)) as lifetime_net_revenue_aed,
     cast(first_orders.customer_id is not null as boolean) as is_buyer,
-    cast(coalesce(first_orders.first_order_channel, app_installs.install_channel, 'unattributed') as varchar) as acquisition_channel
+    cast(coalesce(first_orders.first_order_channel, app_installs.install_channel, 'unattributed') as varchar)
+        as acquisition_channel
 from customers
 left join first_orders on first_orders.customer_id = customers.customer_id
 left join app_installs on app_installs.customer_id = customers.customer_id

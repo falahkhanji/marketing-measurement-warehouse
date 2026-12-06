@@ -9,9 +9,9 @@
 with sessions as (
     select * from {{ ref('int_sessions') }}
     {% if is_incremental() %}
-    where session_date >= (
-        select {{ dbt.dateadd('day', -1 * var('sessions_lookback_days'), 'max(session_date)') }} from {{ this }}
-    )
+        where session_date >= (
+                select {{ dbt.dateadd('day', -1 * var('sessions_lookback_days'), 'max(session_date)') }} from {{ this }}
+            )
     {% endif %}
 )
 

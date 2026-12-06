@@ -5,9 +5,20 @@
 -- (Meta), UTC (Apple Search Ads). Platform-reported conversions are what the platforms claim.
 with google as (
     select
-        platform, date_day, account_timezone, campaign_id, campaign_name, campaign_type,
-        ad_group_id, ad_group_name, ad_id, cast(null as varchar) as ad_name, currency_code,
-        impressions, clicks, spend,
+        platform,
+        date_day,
+        account_timezone,
+        campaign_id,
+        campaign_name,
+        campaign_type,
+        ad_group_id,
+        ad_group_name,
+        ad_id,
+        cast(null as varchar) as ad_name,
+        currency_code,
+        impressions,
+        clicks,
+        spend,
         conversions as platform_conversions,
         conversions_value as platform_conversions_value,
         cast(null as bigint) as reported_app_installs,
@@ -17,9 +28,20 @@ with google as (
 
 meta as (
     select
-        platform, date_day, account_timezone, campaign_id, campaign_name, cast(null as varchar) as campaign_type,
-        ad_group_id, ad_group_name, ad_id, ad_name, currency_code,
-        impressions, clicks, spend,
+        platform,
+        date_day,
+        account_timezone,
+        campaign_id,
+        campaign_name,
+        cast(null as varchar) as campaign_type,
+        ad_group_id,
+        ad_group_name,
+        ad_id,
+        ad_name,
+        currency_code,
+        impressions,
+        clicks,
+        spend,
         cast(conversions as decimal(12, 2)) as platform_conversions,
         conversions_value as platform_conversions_value,
         app_installs as reported_app_installs,
@@ -29,9 +51,20 @@ meta as (
 
 apple as (
     select
-        platform, date_day, account_timezone, campaign_id, campaign_name, cast(null as varchar) as campaign_type,
-        ad_group_id, ad_group_name, cast(null as varchar) as ad_id, cast(null as varchar) as ad_name, currency_code,
-        impressions, clicks, spend,
+        platform,
+        date_day,
+        account_timezone,
+        campaign_id,
+        campaign_name,
+        cast(null as varchar) as campaign_type,
+        ad_group_id,
+        ad_group_name,
+        cast(null as varchar) as ad_id,
+        cast(null as varchar) as ad_name,
+        currency_code,
+        impressions,
+        clicks,
+        spend,
         cast(0 as decimal(12, 2)) as platform_conversions,
         cast(0 as decimal(14, 2)) as platform_conversions_value,
         installs as reported_app_installs,
@@ -53,12 +86,16 @@ with_objective as (
     select
         unioned.*,
         case
-            when max(case
+            when
+                max(
+                    case
                         when platform = 'apple_search_ads' then 1
                         when campaign_type = 'MULTI_CHANNEL' then 1
                         when reported_app_installs > 0 then 1
                         else 0
-                     end) over (partition by platform, campaign_id) = 1 then 'app'
+                    end
+                ) over (partition by platform, campaign_id) = 1
+                then 'app'
             else 'web'
         end as campaign_objective
     from unioned
@@ -89,7 +126,11 @@ select
     {{ convert_currency('w.spend', 'fx_from.units_per_usd', '1') }} as spend_usd,
     case when w.campaign_objective = 'web' then w.platform_conversions else 0 end as platform_reported_purchases,
     case when w.campaign_objective = 'web' then w.platform_conversions_value else 0 end as platform_reported_purchase_value,
-    {{ convert_currency("case when w.campaign_objective = 'web' then w.platform_conversions_value else 0 end", 'fx_from.units_per_usd', 'fx_aed.units_per_usd') }} as platform_reported_purchase_value_aed,
+    {{ convert_currency(
+        "case when w.campaign_objective = 'web' then w.platform_conversions_value else 0 end",
+        'fx_from.units_per_usd',
+        'fx_aed.units_per_usd'
+    ) }} as platform_reported_purchase_value_aed,
     case
         when w.campaign_objective <> 'app' then 0
         when w.platform = 'google_ads' then w.platform_conversions
@@ -99,7 +140,7 @@ select
 from with_objective as w
 left join fx as fx_from
     on fx_from.rate_date = w.date_day
-    and fx_from.currency = w.currency_code
+        and fx_from.currency = w.currency_code
 left join fx as fx_aed
     on fx_aed.rate_date = w.date_day
-    and fx_aed.currency = 'AED'
+        and fx_aed.currency = 'AED'

@@ -1,0 +1,5 @@
+# Linting, hooks and the MetricFlow CLI. Install after requirements.txt.
+dbt-metricflow==0.16.0
+pre-commit==4.7.0
+sqlfluff==4.6.0
+sqlfluff-templater-dbt==4.6.0

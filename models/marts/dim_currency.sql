@@ -1,6 +1,10 @@
 -- One row per currency in scope, with the published USD peg and the average quoted rate.
 with quotes as (
-    select currency, avg(units_per_usd) as avg_units_per_usd, min(rate_date) as first_quote_date, max(rate_date) as last_quote_date
+    select
+        currency,
+        avg(units_per_usd) as avg_units_per_usd,
+        min(rate_date) as first_quote_date,
+        max(rate_date) as last_quote_date
     from {{ ref('fx_rates_daily') }}
     group by 1
 )
