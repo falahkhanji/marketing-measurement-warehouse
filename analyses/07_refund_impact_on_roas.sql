@@ -1,8 +1,8 @@
--- Q7. How much do refunds and lost disputes pull down each paid channel's verified ROAS?
+-- Q7. How much do refunds pull down each paid channel's verified ROAS?
 -- SYNTHETIC data: the answer is a property of the simulation.
--- Gross is what Stripe charged; net takes off refunds and lost disputes. Refunds land 2 to 21
--- days after the charge, so the last weeks of the window look better than they will once the
--- late refunds arrive.
+-- Gross is what Stripe charged; net takes off refunds. Disputes are flagged in fct_orders but not
+-- netted off (has_dispute, dispute_status). Refunds land 2 to 21 days after the charge, so the
+-- last weeks of the window look better than they will once the late refunds arrive.
 with orders as (
     select
         channel,

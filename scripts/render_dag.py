@@ -165,7 +165,7 @@ def draw(nodes, edges, cols, out: Path):
     ax.text(0.1, height + 0.25, title, fontsize=10.5, weight="bold", va="center")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=170, bbox_inches="tight", facecolor="white", metadata={"Software": None})
-    print(f"wrote {out.relative_to(ROOT)} ({len(nodes)} nodes, {len(edges)} edges)")
+    print(f"wrote {out} ({len(nodes)} nodes, {len(edges)} edges)")
 
 
 def main() -> None:

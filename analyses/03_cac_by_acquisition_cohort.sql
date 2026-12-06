@@ -2,8 +2,10 @@
 -- brought them, and how much net revenue has each cohort returned so far?
 -- SYNTHETIC data: the answer is a property of the simulation.
 -- CAC = the channel's spend in the month (web and app campaigns) / customers whose first order
--- fell in that month and was attributed to the channel. Later cohorts have had less time to
--- reorder, so revenue per customer is not comparable across months.
+-- fell in that month and was attributed to the channel. Spend is on each ad account's own date,
+-- so Meta and Apple Search Ads spend dated 31 August (the window's first Dubai day, seen from
+-- Los Angeles or UTC) counts toward September. Later cohorts have had less time to reorder, so
+-- revenue per customer is not comparable across months.
 with cohorts as (
     select
         acquisition_channel as channel,
@@ -15,13 +17,22 @@ with cohorts as (
     group by acquisition_channel, {{ dbt.date_trunc('month', 'first_order_date') }}
 ),
 
+window_start as (
+    select min(first_order_date) as first_day
+    from {{ ref('dim_customer') }}
+    where is_buyer
+),
+
 spend as (
     select
-        channel,
-        {{ dbt.date_trunc('month', 'date_day') }} as spend_month,
-        sum(spend_aed) as spend_aed
-    from {{ ref('fct_channel_reconciliation') }}
-    group by channel, {{ dbt.date_trunc('month', 'date_day') }}
+        reconciliation.channel,
+        {{ dbt.date_trunc('month', 'greatest(reconciliation.date_day, window_start.first_day)') }} as spend_month,
+        sum(reconciliation.spend_aed) as spend_aed
+    from {{ ref('fct_channel_reconciliation') }} as reconciliation
+    cross join window_start
+    group by
+        reconciliation.channel,
+        {{ dbt.date_trunc('month', 'greatest(reconciliation.date_day, window_start.first_day)') }}
 )
 
 select

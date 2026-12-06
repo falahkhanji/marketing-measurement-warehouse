@@ -6,7 +6,7 @@ The SQL is in `analyses/`; each file's header says how to read its result.
 
 ## 01 weekly_spend_vs_verified_revenue
 
-Each week, what did we spend per paid channel, and how much Stripe-verified net revenue
+Each week, what did we spend per paid channel, and how much Stripe-verified net revenue came back through that channel? Weeks start on Monday (dim_date.week_start_date).
 
 | week_start_date | channel | spend_aed | verified_orders | verified_net_revenue_aed | verified_roas |
 | --- | --- | --- | --- | --- | --- |
@@ -45,30 +45,30 @@ Each week, what did we spend per paid channel, and how much Stripe-verified net 
 | 2026-11-09 | meta_ads | 8,352.39 | 53 | 38,839.58 | 4.65 |
 | 2026-11-16 | apple_search_ads | 1,575.95 | 12 | 9,855.19 | 6.25 |
 | 2026-11-16 | google_ads | 10,375.22 | 80 | 51,305.68 | 4.95 |
-| 2026-11-16 | meta_ads | 8,112.31 | 40 | 24,353.44 | 3 |
+| 2026-11-16 | meta_ads | 8,112.31 | 40 | 24,353.44 | 3.00 |
 | 2026-11-23 | apple_search_ads | 1,616.77 | 14 | 7,496.95 | 4.64 |
 | 2026-11-23 | google_ads | 10,785.64 | 110 | 74,330.15 | 6.89 |
 | 2026-11-23 | meta_ads | 8,675.19 | 63 | 40,654.99 | 4.69 |
 
 ## 02 over_reporting_by_platform
 
-How many more web purchases do Google and Meta claim than Stripe verifies for them?
+How many more web purchases do Google and Meta claim than Stripe verifies for them? Whole window. The last row (channel null) is both platforms together.
 
 | channel | claimed_purchases | verified_orders | over_reporting_ratio | claimed_revenue_aed | verified_net_revenue_aed |
 | --- | --- | --- | --- | --- | --- |
-| google_ads | 1,148.04 | 792 | 1.45 | 738,953.26 | 501,207.35 |
+| google_ads | 1,148.04 | 792 | 1.450 | 738,953.26 | 501,207.35 |
 | meta_ads | 612.00 | 346 | 1.769 | 406,139.80 | 218,289.61 |
 |  | 1,760.04 | 1,138 | 1.547 | 1,145,093.06 | 719,496.96 |
 
 ## 03 cac_by_acquisition_cohort
 
-What did a new customer cost, by the month of their first order and the channel that
+What did a new customer cost, by the month of their first order and the channel that brought them, and how much net revenue has each cohort returned so far?
 
 | cohort_month | channel | new_customers | spend_aed | cac_aed | cohort_net_revenue_aed | net_revenue_per_customer_aed |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-09-01 | apple_search_ads | 21 | 6,816.84 | 325 | 29,187.84 | 1,390 |
+| 2026-09-01 | apple_search_ads | 21 | 6,831.49 | 325 | 29,187.84 | 1,390 |
 | 2026-09-01 | google_ads | 329 | 45,105.83 | 137 | 224,638.91 | 683 |
-| 2026-09-01 | meta_ads | 172 | 40,451.19 | 235 | 130,594.31 | 759 |
+| 2026-09-01 | meta_ads | 172 | 40,720.84 | 237 | 130,594.31 | 759 |
 | 2026-10-01 | apple_search_ads | 36 | 7,269.65 | 202 | 23,546.93 | 654 |
 | 2026-10-01 | google_ads | 351 | 46,516.51 | 133 | 257,100.43 | 732 |
 | 2026-10-01 | meta_ads | 198 | 42,657.08 | 215 | 140,804.62 | 711 |
@@ -82,8 +82,8 @@ How did each order get tied to a channel, and why could some not be tied at all?
 
 | order_platform | match_method | unmatched_reason | orders | pct_of_platform_orders | net_revenue_aed |
 | --- | --- | --- | --- | --- | --- |
-| android | appsflyer_id | - | 640 | 100 | 428,041.51 |
-| ios | appsflyer_id | - | 830 | 100 | 538,302.07 |
+| android | appsflyer_id | - | 640 | 100.0 | 428,041.51 |
+| ios | appsflyer_id | - | 830 | 100.0 | 538,302.07 |
 | web | ga_client_id | - | 619 | 34.9 | 406,138.66 |
 | web | gclid | - | 613 | 34.6 | 394,622.04 |
 | web | fbclid | - | 293 | 16.5 | 184,265.91 |
@@ -92,20 +92,20 @@ How did each order get tied to a channel, and why could some not be tied at all?
 
 ## 05 roas_by_campaign
 
-For each web campaign, what return on ad spend does the platform report, and what does
+For each web campaign, what return on ad spend does the platform report, and what does Stripe-verified net revenue say?
 
 | platform | campaign_id | campaign_name | spend_aed | claimed_purchases | verified_orders | platform_roas | verified_roas |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | google_ads | 20481001 | Search \| Brand \| AE | 17,447.78 | 532.44 | 404 | 19.18 | 14.21 |
-| meta_ads | 120210000000101 | ASC_Shopping_UAE_KSA | 58,787.43 | 354.00 | 125 | 4.06 | 1.3 |
+| meta_ads | 120210000000101 | ASC_Shopping_UAE_KSA | 58,787.43 | 354.00 | 125 | 4.06 | 1.30 |
 | google_ads | 20481003 | PMax_Shopping_All | 50,502.77 | 393.12 | 249 | 5.19 | 3.35 |
 | google_ads | 20481002 | GS_Generic_Apparel_UAE_KSA | 39,810.93 | 222.48 | 139 | 3.58 | 2.11 |
-| meta_ads | 120210000000103 | RT_Cart_KSA | 6,734.87 | 69.00 | 59 | 7.2 | 5.85 |
+| meta_ads | 120210000000103 | RT_Cart_KSA | 6,734.87 | 69.00 | 59 | 7.20 | 5.85 |
 | meta_ads | 120210000000102 | RT_Cart_UAE | 15,184.40 | 189.00 | 162 | 7.84 | 6.73 |
 
 ## 06 app_installs_three_views
 
-How many app installs does each ad platform report, and how many does AppsFlyer
+How many app installs does each ad platform report, and how many does AppsFlyer attribute to it? The last row (channel null) adds the simulation's count of truly paid installs.
 
 | channel | platform_reported_installs | appsflyer_attributed_installs | paid_installs_in_simulation |
 | --- | --- | --- | --- |
@@ -117,7 +117,7 @@ How many app installs does each ad platform report, and how many does AppsFlyer
 
 ## 07 refund_impact_on_roas
 
-How much do refunds and lost disputes pull down each paid channel's verified ROAS?
+How much do refunds pull down each paid channel's verified ROAS?
 
 | channel | orders | refunded_orders | spend_aed | gross_revenue_aed | net_revenue_aed | pct_revenue_lost | gross_roas | net_roas |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -127,24 +127,24 @@ How much do refunds and lost disputes pull down each paid channel's verified ROA
 
 ## 08 new_vs_returning_revenue
 
-Per channel, how much verified net revenue comes from first orders and how much from
+Per channel, how much verified net revenue comes from first orders and how much from customers coming back?
 
 | channel | first_orders | returning_orders | first_order_net_revenue_aed | returning_net_revenue_aed | pct_revenue_returning |
 | --- | --- | --- | --- | --- | --- |
-| google_ads | 1,027 | 80 | 662,861.44 | 50,046.65 | 7 |
-| organic_app | 582 | 174 | 380,489.75 | 113,402.53 | 23 |
-| meta_ads | 545 | 67 | 345,679.18 | 47,141.53 | 12 |
-| organic_search | 254 | 3 | 173,996.09 | 3,539.18 | 2 |
+| google_ads | 1,027 | 80 | 662,861.44 | 50,046.65 | 7.0 |
+| organic_app | 582 | 174 | 380,489.75 | 113,402.53 | 23.0 |
+| meta_ads | 545 | 67 | 345,679.18 | 47,141.53 | 12.0 |
+| organic_search | 254 | 3 | 173,996.09 | 3,539.18 | 2.0 |
 | email | 186 | 22 | 116,748.27 | 13,641.44 | 10.5 |
 | apple_search_ads | 96 | 37 | 60,939.10 | 25,280.36 | 29.3 |
 | direct | 94 | 1 | 64,984.74 | 736.00 | 1.1 |
-| organic_social | 36 | 3 | 21,132.01 | 2,610.52 | 11 |
-| referral | 34 | 0 | 19,374.24 | 0.00 | 0 |
-| unattributed | 3 | 0 | 1,804.49 | 0.00 | 0 |
+| organic_social | 36 | 3 | 21,132.01 | 2,610.52 | 11.0 |
+| referral | 34 | 0 | 19,374.24 | 0.00 | 0.0 |
+| unattributed | 3 | 0 | 1,804.49 | 0.00 | 0.0 |
 
 ## 09 google_campaign_rename_impact
 
-Google campaign 20481001 was renamed from GS_Brand_UAE to "Search | Brand | AE" partway
+Google campaign 20481001 was renamed from GS_Brand_UAE to "Search | Brand | AE" partway through the window, and Google UTMs carry the campaign name. How many of its orders would a report lose if it joined orders to campaigns on name instead of id?
 
 | orders_on_campaign | orders_via_gclid_without_utm | orders_tagged_old_name | orders_tagged_new_name | join_on_current_name | join_on_name_valid_on_order_date | join_on_any_name |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -152,8 +152,8 @@ Google campaign 20481001 was renamed from GS_Brand_UAE to "Search | Brand | AE" 
 
 ## 10 meta_timezone_shift
 
-Meta's ad account reports on Los Angeles dates, and the business reports on Dubai dates,
+Meta's ad account reports on Los Angeles dates, and the business reports on Dubai dates, 11 to 12 hours ahead. How much does that shift move Meta's verified orders between days, and how much closer do Meta's daily claims sit to verified orders counted on Meta's own clock?
 
 | meta_web_orders | orders_on_a_different_date | days_compared | mean_daily_gap_dubai_dates | mean_daily_gap_los_angeles_dates | correlation_dubai_dates | correlation_los_angeles_dates |
 | --- | --- | --- | --- | --- | --- | --- |
-| 346 | 86 | 91 | 3.36 | 3.05 | 0.461 | 0.603 |
+| 346 | 86 | 90 | 3.39 | 3.09 | 0.441 | 0.592 |

@@ -2,8 +2,9 @@
 -- 11 to 12 hours ahead. How much does that shift move Meta's verified orders between days, and
 -- how much closer do Meta's daily claims sit to verified orders counted on Meta's own clock?
 -- SYNTHETIC data: the answer is a property of the simulation.
--- Meta claims more orders than it drove, so the daily gap never reaches zero. The point is the
--- difference between the two columns of daily gap.
+-- Meta claims more orders than it drove, so the mean daily gap stays above zero on either clock.
+-- The point is the difference between the two. Days at the edges of the window, where only one
+-- clock has orders, are left out.
 with meta_orders as (
     select
         order_date as dubai_date,
@@ -47,6 +48,8 @@ daily as (
     from claimed
     left join by_dubai_date on by_dubai_date.date_day = claimed.date_day
     left join by_los_angeles_date on by_los_angeles_date.date_day = claimed.date_day
+    where claimed.date_day >= (select min(meta_orders.dubai_date) from meta_orders)
+        and claimed.date_day <= (select max(meta_orders.los_angeles_date) from meta_orders)
 )
 
 select
