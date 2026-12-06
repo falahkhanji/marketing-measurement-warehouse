@@ -1,0 +1,26 @@
+PASS  orders.order_id unique                                          3244 rows
+PASS  customers.customer_id unique                                    6690 rows
+PASS  charges.id unique                                               3326 rows
+PASS  payment_intents.id unique                                       3244 rows
+PASS  refunds.id unique                                               118 rows
+PASS  installs.appsflyer_id unique                                    11977 rows
+PASS  click_view.gclid unique                                         30968 rows
+PASS  order_lines.order_line_id unique                                5486 rows
+PASS  every order has a succeeded Stripe charge                       0 orders without one
+PASS  charge amount = order total                                     0 mismatches
+PASS  metadata gclids found in click view                             625/625
+PASS  GA4 purchase transaction_id joins to orders                     1624/1624; 1774 web orders
+PASS  metadata ga_client_id found in GA4                              1691/1691
+PASS  metadata appsflyer_id found in installs                         1470/1470
+PASS  renamed Google campaign shows two names                         2 names
+PASS  duplicate Meta export file present                              
+PASS  paused Meta campaign stops                                      last day 2026-10-30
+PASS  Google claimed web conversions = truth x (1 + modelled uplift)  export 1148.0 vs truth 1148.0
+PASS  Meta claimed purchases = truth (after removing duplicate file)  export 612 vs truth 612
+PASS  duplicate file inflates Meta if not removed                     661 with duplicate
+PASS  Google spend = truth                                            
+PASS  Meta spend = truth                                              
+PASS  Meta account-timezone dates spill outside the Dubai window      first day 2026-08-31
+
+row counts: {"orders": 3244, "order_lines": 5486, "customers": 6690, "charges": 3326, "payment_intents": 3244, "refunds": 118, "installs": 11977, "inapp": 6396, "gads": 1440, "click_view": 30968, "meta": 1446, "asa": 182, "ga4": 278572}
+total raw rows: 353089

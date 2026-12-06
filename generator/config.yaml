@@ -1,0 +1,141 @@
+# Simulation parameters for Wadi & Weft, a FICTIONAL Dubai retailer.
+# Every value here is an input to a simulation. None of them is a real
+# benchmark or a real company's number. Change them, re-run the generator,
+# and the "truth" files in data/_truth are recomputed to match.
+
+seed: 20261206
+
+company:
+  name: "Wadi & Weft (fictional)"
+  base_currency: AED
+  business_timezone: Asia/Dubai
+
+window:
+  start_date: "2026-09-01"   # local business date, Asia/Dubai
+  days: 90                   # 2026-09-01 to 2026-11-29
+
+# Published currency pegs. The UAE dirham and Saudi riyal are pegged to the USD,
+# which is why the FX seed barely moves. Small daily noise mimics market quotes.
+fx:
+  aed_per_usd: 3.6725
+  sar_per_usd: 3.75
+  daily_noise_bps: 2
+
+markets:
+  AE: {share_of_new_visitors: 0.62, charge_currency: AED, vat_rate: 0.05,
+       cities: [Dubai, Abu Dhabi, Sharjah, Al Ain, Ajman]}
+  SA: {share_of_new_visitors: 0.38, charge_currency: USD, vat_rate: 0.15,
+       cities: [Riyadh, Jeddah, Dammam, Khobar, Mecca]}
+
+catalog:
+  n_products: 40
+  categories:
+    apparel: {share: 0.6, price_aed: [95, 420]}
+    home:    {share: 0.4, price_aed: [60, 650]}
+  items_per_order_mean: 1.7
+  shipping_fee_aed: 20
+  free_shipping_over_aed: 250
+  discount_order_share: 0.18
+  discount_rate: 0.15
+
+# Paid campaigns. Budgets are in each ad account's currency.
+# cvr = probability that a web session from this campaign ends in an order.
+ad_accounts:
+  google_ads:
+    account_id: "512-448-9031"
+    currency: AED
+    timezone: Asia/Dubai
+  meta_ads:
+    account_id: "act_778120045512"
+    currency: USD
+    timezone: America/Los_Angeles   # left on the default on purpose: dates won't line up with Dubai
+  apple_search_ads:
+    account_id: "4410982"
+    currency: USD
+    timezone: UTC
+
+campaigns:
+  - {platform: google_ads, campaign_id: "20481001", name: "GS_Brand_UAE", type: SEARCH, objective: web,
+     daily_budget: 180, cpc: 1.6, ctr: 0.11, cvr: 0.040, market: AE,
+     rename: {on_day: 41, new_name: "Search | Brand | AE"}}
+  - {platform: google_ads, campaign_id: "20481002", name: "GS_Generic_Apparel_UAE_KSA", type: SEARCH, objective: web,
+     daily_budget: 420, cpc: 4.2, ctr: 0.045, cvr: 0.014, market: ALL}
+  - {platform: google_ads, campaign_id: "20481003", name: "PMax_Shopping_All", type: PERFORMANCE_MAX, objective: web,
+     daily_budget: 520, cpc: 3.6, ctr: 0.012, cvr: 0.017, market: ALL}
+  - {platform: google_ads, campaign_id: "20481004", name: "GAC_Installs_UAE_KSA", type: MULTI_CHANNEL, objective: app,
+     daily_budget: 300, cpc: 2.1, ctr: 0.018, install_rate: 0.26, market: ALL}
+  - {platform: meta_ads, campaign_id: "120210000000101", name: "ASC_Shopping_UAE_KSA", type: ADVANTAGE_PLUS_SHOPPING, objective: web,
+     daily_budget: 170, cpc: 1.35, ctr: 0.014, cvr: 0.009, market: ALL}
+  - {platform: meta_ads, campaign_id: "120210000000102", name: "RT_Cart_UAE", type: RETARGETING, objective: web,
+     daily_budget: 45, cpc: 0.95, ctr: 0.021, cvr: 0.030, market: AE, retargeting: true}
+  - {platform: meta_ads, campaign_id: "120210000000103", name: "RT_Cart_KSA", type: RETARGETING, objective: web,
+     daily_budget: 30, cpc: 0.90, ctr: 0.020, cvr: 0.026, market: SA, retargeting: true,
+     paused_from_day: 60}
+  - {platform: meta_ads, campaign_id: "120210000000104", name: "App_Installs_UAE_KSA", type: APP_INSTALLS, objective: app,
+     daily_budget: 110, cpc: 0.80, ctr: 0.011, install_rate: 0.21, market: ALL}
+  - {platform: apple_search_ads, campaign_id: "1789900211", name: "ASA_Brand_Exact", type: SEARCH_RESULTS, objective: app,
+     daily_budget: 60, cpc: 1.25, ctr: 0.09, install_rate: 0.52, market: ALL, os: ios}
+
+ad_structure:
+  ad_groups_per_campaign: 2
+  ads_per_ad_group: 2
+  budget_daily_noise: 0.12        # multiplicative noise on spend
+  weekend_multiplier: 1.15        # Fri-Sat in the Gulf
+  click_to_session_rate: 0.88     # share of paid clicks that land as a GA4 session
+
+# Non-paid web traffic, sessions per day.
+unpaid_web:
+  organic_search: {sessions: 140, cvr: 0.016}
+  direct:         {sessions: 120, cvr: 0.030, returning_share: 0.75}
+  email:          {sessions: 55,  cvr: 0.035, returning_share: 1.0}
+  referral:       {sessions: 25,  cvr: 0.012}
+  organic_social: {sessions: 35,  cvr: 0.006}
+
+visitors:
+  paid_returning_share: 0.18      # paid sessions from people seen before
+  retargeting_returning_share: 1.0
+  returning_lookback_days: 30
+  existing_customer_cvr_multiplier: 1.6
+
+checkout_capture:                  # what the storefront writes into Stripe metadata
+  utm_and_click_id_capture_rate: 0.86   # consent banners, ITP and copy-paste links lose the rest
+  ga_client_id_capture_rate: 0.95
+  cookie_window_days: 30
+  ga4_purchase_event_capture_rate: 0.92 # ad blockers drop some purchase events
+  google_click_has_gclid_rate: 0.90     # wbraid/gbraid iOS clicks never carry a gclid
+
+# How the ad platforms claim conversions. This is where over-reporting comes from.
+platform_claims:
+  google_ads:
+    click_window_days: 30
+    modelled_uplift: 0.08          # Google adds modelled conversions on top of observed ones
+  meta_ads:
+    click_window_days: 7
+    view_through_claim_rate: 0.14  # share of orders with no Meta click that Meta still claims (1-day view)
+    view_through_campaign_id: "120210000000101"
+  installs:
+    google_ads_inflation: 1.10
+    meta_ads_inflation: 1.22
+    apple_search_ads_inflation: 1.04
+
+app:
+  organic_installs_per_day: {ios: 22, android: 16}
+  ios_share_of_paid_installs: {google_ads: 0.35, meta_ads: 0.45, apple_search_ads: 1.0}
+  ios_att_unattributed_share: 0.55  # iOS paid installs AppsFlyer can't attribute; they show as organic
+  registration_rate: 0.42
+  registration_lag_days_max: 3
+  first_purchase_rate_30d: 0.28
+  repeat_purchase_rate_per_month: 0.15
+  purchase_event_capture_rate: 0.97
+
+payments:
+  refund_rate: 0.04
+  partial_refund_share: 0.30
+  refund_lag_days: [2, 21]
+  dispute_rate: 0.003
+  failed_charge_rate: 0.025         # a declined attempt before the successful one
+
+exports:
+  # Ad CSVs are exported every Monday covering the previous Monday-Sunday.
+  duplicate_meta_export_week: 6     # this week's Meta file is uploaded twice
+  google_ads_title_rows: 2          # real Google Ads UI exports start with two title lines

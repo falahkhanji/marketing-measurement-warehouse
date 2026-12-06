@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+
+# Generated data (re-create with: python generator/generate.py)
+data/
+warehouse/
+*.duckdb
+*.duckdb.wal
+
+# dbt
+target/
+dbt_packages/
+logs/
+.user.yml
+
+.DS_Store
