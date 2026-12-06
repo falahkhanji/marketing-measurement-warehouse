@@ -7,7 +7,9 @@
 --   utm           Stripe metadata UTMs (Google UTMs carry the campaign NAME, so both names of a
 --                 renamed campaign resolve to its id)
 --   ga_client_id  no tags at checkout: the GA client id (from metadata, or from the GA4 purchase
---                 event's user) -> the last tagged GA4 session in the attribution window
+--                 event's user) -> the last tagged GA4 session in the attribution window; with no
+--                 tagged session, the latest session if its channel is known (a user's first session
+--                 carries its source: organic search, referral, organic social or direct)
 --   unmatched     none of the above; unmatched_reason says why
 -- App orders:
 --   appsflyer_id  Stripe metadata appsflyer_id -> the AppsFlyer install's media source and campaign
@@ -38,8 +40,12 @@ installs as (
     select * from {{ ref('stg_appsflyer__installs') }}
 ),
 
-sessions as (
+all_sessions as (
     select * from {{ ref('int_sessions') }}
+),
+
+sessions as (
+    select * from all_sessions
     where is_tagged
 ),
 
@@ -99,10 +105,28 @@ last_tagged_session as (
     ) = 1
 ),
 
+last_classified_session as (
+    -- fallback for orders with no tagged session: the latest session of any kind, if classified
+    select
+        base.order_id,
+        all_sessions.session_key,
+        all_sessions.session_channel
+    from base
+    inner join all_sessions
+        on all_sessions.user_pseudo_id = base.ga_client_id
+        and all_sessions.session_start_at <= base.ordered_at
+        and all_sessions.session_start_at > {{ dbt.dateadd('day', -1 * var('attribution_window_days'), 'base.ordered_at') }}
+    where base.order_platform = 'web'
+    qualify row_number() over (
+        partition by base.order_id
+        order by all_sessions.session_start_at desc, all_sessions.session_key
+    ) = 1
+),
+
 matched as (
     select
         base.*,
-        last_tagged_session.session_key as matched_session_key,
+        coalesce(last_tagged_session.session_key, last_classified_session.session_key) as matched_session_key,
         installs.appsflyer_id as install_appsflyer_id,
         case
             when base.order_platform <> 'web' then
@@ -111,6 +135,7 @@ matched as (
             when base.fbclid is not null then 'fbclid'
             when base.utm_channel is not null then 'utm'
             when last_tagged_session.order_id is not null then 'ga_client_id'
+            when last_classified_session.session_channel <> 'untagged' then 'ga_client_id'
             else 'unmatched'
         end as match_method,
         case
@@ -120,17 +145,19 @@ matched as (
                     when installs.appsflyer_id is null then 'appsflyer_id_not_in_installs'
                 end
             when base.gclid_campaign_id is not null or base.fbclid is not null or base.utm_channel is not null
-                or last_tagged_session.order_id is not null then null
+                or last_tagged_session.order_id is not null
+                or last_classified_session.session_channel <> 'untagged' then null
             when base.ga_client_id is null then 'no_tags_and_no_ga_client_id'
-            else 'no_tagged_session_in_window'
+            else 'no_known_session_channel_in_window'
         end as unmatched_reason,
         {{ channel_from_appsflyer('installs.media_source') }} as appsflyer_channel,
         installs.campaign_id as appsflyer_campaign_id,
-        last_tagged_session.session_channel,
+        coalesce(last_tagged_session.session_channel, last_classified_session.session_channel) as session_channel,
         last_tagged_session.session_utm_campaign,
         session_click_view.campaign_id as session_gclid_campaign_id
     from base
     left join last_tagged_session on last_tagged_session.order_id = base.order_id
+    left join last_classified_session on last_classified_session.order_id = base.order_id
     left join installs on installs.appsflyer_id = base.appsflyer_id
     left join click_view as session_click_view on session_click_view.gclid = last_tagged_session.session_gclid
 ),

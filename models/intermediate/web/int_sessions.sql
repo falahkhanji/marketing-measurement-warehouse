@@ -43,6 +43,8 @@ select
         case
             when ga_session_number = 1 and user_first_medium = 'organic' then 'organic_search'
             when ga_session_number = 1 and user_first_source = '(direct)' then 'direct'
+            when ga_session_number = 1 and user_first_medium = 'referral'
+                and (lower(user_first_source) like '%instagram.com' or lower(user_first_source) like '%facebook.com') then 'organic_social'
             when ga_session_number = 1 and user_first_medium = 'referral' then 'referral'
         end,
         'untagged'

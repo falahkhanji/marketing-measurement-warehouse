@@ -6,15 +6,49 @@ with spend as (
     select * from {{ ref('int_ad_spend__unioned') }}
 ),
 
+-- gaps and islands: a new version starts whenever the name changes, so a rename back to an
+-- earlier name opens a new row instead of merging with the old one
+daily as (
+    select
+        platform,
+        campaign_id,
+        date_day,
+        max(campaign_name) as campaign_name,  -- exports carry one name per campaign per day
+        max(campaign_type) as campaign_type,
+        max(campaign_objective) as campaign_objective
+    from spend
+    group by 1, 2, 3
+),
+
+flagged as (
+    select
+        daily.*,
+        case
+            when lag(campaign_name) over (partition by platform, campaign_id order by date_day) = campaign_name then 0
+            else 1
+        end as is_new_version
+    from daily
+),
+
+islands as (
+    select
+        flagged.*,
+        sum(is_new_version) over (
+            partition by platform, campaign_id order by date_day rows between unbounded preceding and current row
+        ) as version_number
+    from flagged
+),
+
 versions as (
     select
         platform,
         campaign_id,
-        campaign_name,
+        version_number,
+        max(campaign_name) as campaign_name,
         max(campaign_type) as campaign_type,
         max(campaign_objective) as campaign_objective,
         min(date_day) as valid_from
-    from spend
+    from islands
     group by 1, 2, 3
 ),
 
@@ -42,9 +76,10 @@ dated as (
 )
 
 select
-    cast({{ dbt_utils.generate_surrogate_key(['dated.platform', 'dated.campaign_id', 'dated.campaign_name']) }} as varchar) as campaign_version_key,
+    cast({{ dbt_utils.generate_surrogate_key(['dated.platform', 'dated.campaign_id', 'dated.campaign_name', 'dated.valid_from']) }} as varchar) as campaign_version_key,
     cast(dated.platform as varchar) as platform,
     cast(dated.campaign_id as varchar) as campaign_id,
+    cast(dated.version_number as integer) as version_number,
     cast(dated.campaign_name as varchar) as campaign_name,
     cast(dated.campaign_type as varchar) as campaign_type,
     cast(dated.campaign_objective as varchar) as campaign_objective,

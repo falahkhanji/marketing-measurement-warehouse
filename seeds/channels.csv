@@ -5,6 +5,7 @@ apple_search_ads,Apple Search Ads,paid_app,true,apple_search_ads
 email,Email,owned,false,
 organic_search,Organic search,organic,false,
 referral,Referral,organic,false,
+organic_social,Organic social,organic,false,
 direct,Direct,direct,false,
 other_tagged,Other tagged traffic,other,false,
 untagged,Untagged web session,unattributed,false,

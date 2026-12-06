@@ -109,7 +109,7 @@ models:
     columns:
       - name: campaign_version_key
         data_type: varchar
-        description: Surrogate key on platform, campaign id and name. Primary key.
+        description: Surrogate key on platform, campaign id, name and valid_from. Primary key.
         constraints:
           - type: not_null
         data_tests:
@@ -125,6 +125,9 @@ models:
                   - google_ads
                   - meta_ads
                   - apple_search_ads
+      - name: version_number
+        data_type: integer
+        description: 1 for the campaign's first name, then +1 at each rename (a rename back to an old name is a new version).
       - name: campaign_id
         data_type: varchar
         description: Platform campaign id. Stable across renames; facts join on it.
@@ -331,8 +334,8 @@ models:
                   - unmatched
       - name: unmatched_reason
         data_type: varchar
-        description: 'Why an order is unmatched: no_tags_and_no_ga_client_id, no_tagged_session_in_window, no_appsflyer_id,
-          appsflyer_id_not_in_installs.'
+        description: 'Why an order is unmatched: no_tags_and_no_ga_client_id, no_known_session_channel_in_window,
+          no_appsflyer_id, appsflyer_id_not_in_installs.'
       - name: matched_session_key
         data_type: varchar
         description: GA4 session used when match_method is ga_client_id.
@@ -491,7 +494,7 @@ models:
         data_type: decimal(18,2)
         description: Installs the platform claims for app campaigns.
   - name: fct_sessions
-    description: One row per GA4 session. Incremental, reprocessing the last {{ var('sessions_lookback_days') }} session dates each run.
+    description: One row per GA4 session. Incremental. Each run reprocesses the latest loaded session date and the {{ var('sessions_lookback_days') }} days before it.
       SYNTHETIC data; Wadi & Weft is a fictional retailer.
     config:
       contract:
