@@ -1,50 +1,116 @@
-# Marketing measurement warehouse: dataset
+# Marketing measurement warehouse
 
-Synthetic data for Wadi & Weft, a fictional Dubai retailer that sells apparel and homeware on the web and in iOS and Android apps, to the UAE and Saudi Arabia. It runs Google Ads, Meta Ads and Apple Search Ads. Every row here comes from a seeded generator. Results built on it are properties of the simulation, not business findings.
+A dbt project that checks what ad platforms claim against the money Stripe actually collected, built for Wadi & Weft, a fictional Dubai retailer. Every row of data is synthetic and comes from a seeded generator in this repo, so the numbers below describe the simulation and not a real business.
 
-The data mimics the files a real team would have: storefront orders and customers, Stripe payment objects, weekly ad-platform CSV exports, AppsFlyer install and in-app event reports, and the GA4 BigQuery export. dbt models it in Snowflake (primary), BigQuery and DuckDB.
+## The problem
+
+Google and Meta each count a sale as theirs when the buyer saw or clicked one of their ads, so the same order gets claimed by both and orders that no ad drove get claimed too. A team that adds up the platform dashboards ends up with more ad-driven sales than the business made, and sets budgets on returns that never happened. This warehouse puts every order through one attribution rule, ties it to Stripe revenue, and shows the gap by channel, campaign and day.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph files["Synthetic source files (generator/)"]
+        shop["Storefront orders, customers"]
+        stripe["Stripe charges, refunds, disputes"]
+        ads["Google Ads, Meta, Apple Search Ads exports"]
+        af["AppsFlyer installs, in-app events"]
+        ga4["GA4 BigQuery export"]
+    end
+    files --> load["Load to a raw database<br/>DuckDB locally, Snowflake script"]
+    load --> stg["Staging<br/>16 models"]
+    seeds["Seeds<br/>channels, currencies, FX"] --> int
+    stg --> int["Intermediate<br/>attribution, FX, net revenue, sessions"]
+    int --> marts["Marts<br/>10 models with enforced contracts"]
+    int --> snap["Snapshot<br/>campaign names, SCD2"]
+    marts --> sl["MetricFlow semantic layer<br/>13 metrics"]
+    marts --> exp["Exposures<br/>planned dashboard and budget AI agent"]
+    truth[("data/_truth<br/>answer key")] -.->|tests only| tests["Truth tests"]
+    marts --> tests
+```
+
+The answer key in `data/_truth` never feeds a model. Only the file checks in `validate/`, the truth tests and one analysis read it.
+
+## Lineage
+
+![dbt lineage from 16 raw sources through staging, intermediate and marts to two exposures](docs/images/warehouse-dag.png)
+
+The image is drawn from `target/manifest.json` by `scripts/render_dag.py` (`pip install -r requirements-docs.txt`, then `dbt parse && python scripts/render_dag.py`).
+
+## What was simulated and why
+
+Real marketing data can't be published, and it has no answer key: nobody knows which ad truly drove each order. A simulation can have both. `generator/generate.py` (seed 20261206) writes 13 weeks of trading, 1 September to 29 November 2026, for a shop selling apparel and homeware on the web and in iOS and Android apps, to the UAE and Saudi Arabia. That comes to 3,244 orders, 6,690 customers, 278,572 GA4 events and 353,089 raw rows. It also records the channel and campaign that really drove each order in `data/_truth`, so the warehouse can be graded.
+
+The files have the shapes a real team gets: weekly CSV exports from the ads managers, Stripe objects with JSON metadata, an AppsFlyer report and the GA4 BigQuery export as newline-delimited JSON. They also carry the problems real data has, on purpose:
+
+| Built-in problem | How the warehouse handles it |
+| --- | --- |
+| Google claims any order with a Google click in 30 days and adds 8% modelled conversions. Meta claims 7-day clicks plus 1-day views on 14% of other orders. 300 web orders are claimed by both. | One rule for every order, then a daily reconciliation of claims against verified orders (`fct_channel_reconciliation`) |
+| 14% of web orders lose their UTMs and click ids at checkout, and 10% of Google clicks carry no gclid | The last non-direct GA4 session decides; checkout click ids and UTMs are the fallback when there's no GA4 visit to go on. `match_method` records which evidence was used |
+| 8% of web purchases send no GA4 purchase event | Stripe stays the source of revenue; GA4 only supplies the visit history |
+| 55% of paid iOS installs show as organic in AppsFlyer | Reported as AppsFlyer sees it, next to what the platforms claim |
+| A Google campaign is renamed halfway through, and Google UTMs carry the name | Join on campaign id; keep the name history as SCD2 in `dim_campaign` and a snapshot |
+| Google reports in Dubai time, Meta in Los Angeles time, Apple Search Ads and Stripe in UTC | Convert to UTC in staging, report on Dubai dates |
+| Spend in AED and USD, Saudi orders charged in USD | Convert with a dated FX table |
+| One Meta export uploaded twice, a paused campaign, two title rows above the Google header | De-duplicate on ad and day, don't zero-fill paused days, skip the junk rows |
+| Refunds arrive 2 to 21 days after the charge | Revenue is net of refunds; disputes are flagged on the order |
+
+`docs/data_dictionary.md` describes every raw file. `docs/marts_data_dictionary.md` describes every mart column and is generated from the contracts.
 
 ## Run it
 
-```bash
-pip install numpy pyyaml duckdb
-python generator/generate.py           # writes data/ (about 20 seconds, 23 MB)
-python validate/validate.py            # 23 checks in DuckDB
-```
-
-Snowflake: run `load/snowflake/01_setup.sql`, then `snow sql -f load/snowflake/02_load_raw.sql` from this folder.
-BigQuery: `python load/bigquery/load.py --project <gcp-project>` (works in the sandbox).
-
-## Build the warehouse locally (DuckDB, no cloud account)
+You need Python 3.12 and no cloud account. In a fresh virtual environment (`python3.12 -m venv .venv && source .venv/bin/activate`):
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python generator/generate.py           # SYNTHETIC source files in data/
-python load/duckdb/load_raw.py         # lands them in warehouse/raw.duckdb, with _file, _line and _loaded_at
-dbt deps && dbt build                  # models, snapshot, data and unit tests in warehouse/analytics.duckdb
+python generator/generate.py
+python load/duckdb/load_raw.py
+dbt deps
+dbt build
 ```
 
-Optional tools: `pip install -r requirements-dev.txt`, then `sqlfluff lint models tests analyses`, `pre-commit install`, and `mf query --metrics over_reporting_ratio,verified_roas,platform_roas --group-by channel` for the semantic layer metrics. `.github/workflows/dbt-ci.yml` runs the same steps on every pull request.
+That generates the files in `data/`, lands them in `warehouse/raw.duckdb` and builds the models into `warehouse/analytics.duckdb`. With `pip install -r requirements-dev.txt` you can also run the ten business questions in `analyses/` (`python scripts/run_analyses.py`), query metrics (`mf query --metrics verified_roas,platform_roas --group-by channel`) and lint (`sqlfluff lint models tests analyses`).
 
-`profiles.yml` in this folder holds the DuckDB target and no secrets. The dbt sources point at a database called `raw`, which is the attached `warehouse/raw.duckdb` locally and the RAW database on Snowflake, so the same models run on both. The Snowflake versions of the cross-database macros in `macros/cross_db/` are written but haven't been run yet, and some intermediate models use `qualify`, `max_by` and `min_by`, which DuckDB and Snowflake support but BigQuery handles differently.
+## Tests
 
-## What the simulation built in (seed 20261206)
+`dbt build` passes 220 of 220 checks and builds:
 
-These numbers come from `data/_truth/summary.json`. They describe the simulation, not any real business.
-
-| | Value |
+| What | Count |
 | --- | --- |
-| Orders (web / app) | 3,244 (1,774 / 1,470) |
-| Customers (incl. app registrants with no order) | 6,690 |
-| App installs (paid, as simulated / attributed by AppsFlyer) | 11,977 (8,560 / 5,918) |
-| Web orders truly driven by Google or Meta | 1,138 |
-| Web orders Google claims, before its 8% modelled uplift | 1,063 |
-| Web orders Meta claims | 612 |
-| Claimed by both platforms | 300 |
-| Platform-claimed web orders ÷ true paid web orders | 1.547 |
-| Spend: Google Ads (AED) / Meta (USD) / Apple Search Ads (USD) | 135,898 / 32,272 / 5,659 |
+| Data tests, including 3 custom and 2 that compare against the answer key | 182 |
+| Unit tests (attribution rules and FX conversion) | 2, covering 14 cases |
+| Models / seeds / snapshot | 32 / 3 / 1 |
 
-`fct_channel_reconciliation` should reproduce the 1.547 over-reporting ratio within rounding.
+Before dbt runs, `validate/validate.py` makes 23 checks on the generated files. GitHub Actions (`.github/workflows/dbt-ci.yml`) runs everything on every pull request and every push to main: generate, validate, load, check the data dictionary is current, lint, `dbt build`, validate the semantic layer, run the ten analyses and build the docs.
 
-See `docs/data_dictionary.md` for every table, its grain and keys, how the sources join, and the list of problems built in on purpose.
+## Result
+
+Whole window, web orders, Google and Meta. Every figure is a property of the simulation.
+
+| Channel | Web purchases the platform claims | Verified web orders | Claimed ÷ verified | Platform ROAS | Verified ROAS | CAC (AED) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Google Ads | 1,148 | 792 | 1.45 | 6.86 | 4.65 | 132 |
+| Meta | 612 | 346 | 1.77 | 5.03 | 2.70 | 217 |
+| Both | 1,760 | 1,138 | 1.547 | | | |
+
+ROAS here is revenue over web campaign spend; verified ROAS uses Stripe net revenue. CAC is all of the channel's spend over the new customers it brought. Google's claims include its fractional modelled conversions.
+
+The 1.547 matches the over-reporting the generator built in, and that match is partly by construction. The generator labels each order's true channel with the same rule the warehouse applies, last non-direct touch within 30 days. So the agreement shows the warehouse recovers that rule from messy inputs. It says nothing about whether last non-direct touch is the right way to give credit; that question needs an incrementality test.
+
+Against the answer key, 1,771 of 1,774 web orders land on the true channel and campaign. The other 3 have no tags and no GA4 client id and stay unattributed. App orders do worse: 1,147 of 1,470 match. The other 323 are iOS orders whose paid install AppsFlyer recorded as organic. The warehouse reports what the attribution tool can see and doesn't try to model that loss.
+
+## Other warehouses
+
+The dbt sources point at a database called `raw`. Locally that's the attached `warehouse/raw.duckdb`; on Snowflake it's the RAW database that `load/snowflake/01_setup.sql` and `02_load_raw.sql` create. Functions that differ between engines go through dispatched macros in `macros/cross_db/`, which have DuckDB and Snowflake versions. The Snowflake versions haven't run on a live account yet. There are no BigQuery versions of those macros yet, so BigQuery would need its own JSON, epoch, date-parsing and time-zone code, and the `qualify` clauses would need checking. `load/bigquery/load.py` loads the files there but has only been dry-run.
+
+## Repo map
+
+| Path | Contents |
+| --- | --- |
+| `generator/`, `validate/` | Data generator, its config and the 23 file checks |
+| `load/` | Loaders for DuckDB, Snowflake and BigQuery |
+| `models/staging`, `models/intermediate`, `models/marts` | The dbt models, with tests and contracts in the YAML next to them |
+| `models/marts/_semantic_layer.yml` | MetricFlow semantic models and metrics |
+| `snapshots/`, `seeds/`, `tests/`, `macros/` | SCD2 snapshot, reference data, singular and truth tests, cross-database macros |
+| `analyses/` | Ten business questions; results in `docs/analysis_results.md` |
+| `docs/` | Data dictionaries, analysis results, lineage image, case study |

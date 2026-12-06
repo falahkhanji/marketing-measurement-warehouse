@@ -62,7 +62,7 @@ Ad exports are aggregates by day and ad. They join to orders only through campai
 | Three time zones | Google Ads in Asia/Dubai, Meta in America/Los_Angeles, Apple Search Ads and Stripe in UTC | Convert to UTC in staging, report on Dubai dates |
 | Two account currencies | Google Ads in AED, Meta and Apple Search Ads in USD; KSA orders charged in USD | Convert with the dated FX seed |
 | Header junk | Google Ads exports start with two title rows | Skip 2 rows before the header |
-| Lost click ids | 14% of web orders with a tracked touch lose UTMs and click ids at checkout (1,177 of 1,774 web orders carry them); 10% of Google clicks have no gclid (iOS wbraid/gbraid) | `match_method` falls through to ga_client_id, then unmatched |
+| Lost click ids | 14% of web orders with a tracked touch lose UTMs and click ids at checkout (1,177 of 1,774 web orders carry them); 10% of Google clicks have no gclid (iOS wbraid/gbraid) | The GA4 session history decides first; checkout metadata is the fallback; `match_method` records which, or unmatched |
 | GA4 gaps | 8% of web purchases send no GA4 purchase event | Stripe stays the source of revenue truth |
 | iOS attribution loss | 55% of iOS paid installs show as organic in AppsFlyer | Platform-reported installs exceed AppsFlyer-attributed ones |
 | Refund timing | Refunds land 2 to 21 days after the charge; late-window refunds fall after the cutoff | Net revenue changes after the order date |
