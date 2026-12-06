@@ -174,8 +174,11 @@ methoded as (
             else 'ga_client_id'
         end as match_method,
         case
-            when channel = metadata_channel then coalesce(gclid_campaign_id, utm_campaign)
             when order_platform <> 'web' then appsflyer_campaign_id
+            -- checkout metadata first when it agrees with the channel; the GA4 session fills gaps
+            -- (an fbclid with no utm_campaign)
+            when channel = metadata_channel
+                then coalesce(gclid_campaign_id, utm_campaign, nd_gclid_campaign_id, nd_utm_campaign)
             else coalesce(nd_gclid_campaign_id, nd_utm_campaign)
         end as campaign_lookup_value
     from decided
