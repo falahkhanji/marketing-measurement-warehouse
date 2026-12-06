@@ -48,6 +48,9 @@ jobs:
       - name: dbt deps
         run: dbt deps
 
+      - name: Marts data dictionary matches the contracts
+        run: python scripts/gen_marts_dictionary.py --check
+
       - name: Lint SQL
         run: sqlfluff lint models tests analyses
 
