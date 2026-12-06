@@ -1,0 +1,4 @@
+currency_code,currency_name,minor_unit_digits,usd_peg_rate
+AED,UAE dirham,2,3.6725
+SAR,Saudi riyal,2,3.75
+USD,US dollar,2,1

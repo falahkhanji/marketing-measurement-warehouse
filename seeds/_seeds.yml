@@ -1,0 +1,23 @@
+version: 2
+
+seeds:
+  - name: channels
+    description: Hand-maintained list of marketing channels used across the warehouse. Reference data, not simulated.
+    config:
+      column_types: {channel: varchar, channel_name: varchar, channel_group: varchar, is_paid: boolean, ad_platform: varchar}
+    columns:
+      - name: channel
+        data_tests: [unique, not_null]
+  - name: currencies
+    description: Currencies in scope. usd_peg_rate is the published USD peg (AED and SAR are pegged). Reference data.
+    config:
+      column_types: {currency_code: varchar, currency_name: varchar, minor_unit_digits: integer, usd_peg_rate: "decimal(12,6)"}
+    columns:
+      - name: currency_code
+        data_tests: [unique, not_null]
+  - name: fx_rates_daily
+    description: Daily FX quotes as units per USD, written by the generator (SYNTHETIC noise around the published pegs). Starts 2026-09-01.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [rate_date, currency]

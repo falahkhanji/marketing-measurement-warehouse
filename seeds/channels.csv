@@ -1,0 +1,12 @@
+channel,channel_name,channel_group,is_paid,ad_platform
+google_ads,Google Ads,paid_search,true,google_ads
+meta_ads,Meta Ads,paid_social,true,meta_ads
+apple_search_ads,Apple Search Ads,paid_app,true,apple_search_ads
+email,Email,owned,false,
+organic_search,Organic search,organic,false,
+referral,Referral,organic,false,
+direct,Direct,direct,false,
+other_tagged,Other tagged traffic,other,false,
+untagged,Untagged web session,unattributed,false,
+organic_app,Organic app install,organic,false,
+unattributed,Unattributed,unattributed,false,

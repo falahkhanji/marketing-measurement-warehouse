@@ -43,3 +43,14 @@
 {% macro snowflake__iso_to_utc(column) -%}
     convert_timezone('UTC', to_timestamp_tz({{ column }}))::timestamp_ntz
 {%- endmacro %}
+
+{#- A UTC timestamp to the business date (Asia/Dubai by default). -#}
+{% macro to_business_date(column, tz=none) -%}{{ return(adapter.dispatch('to_business_date', 'wadi_weft')(column, tz or var('business_timezone'))) }}{%- endmacro %}
+
+{% macro default__to_business_date(column, tz) -%}
+    cast((({{ column }} at time zone 'UTC') at time zone '{{ tz }}') as date)
+{%- endmacro %}
+
+{% macro snowflake__to_business_date(column, tz) -%}
+    cast(convert_timezone('UTC', '{{ tz }}', {{ column }}) as date)
+{%- endmacro %}

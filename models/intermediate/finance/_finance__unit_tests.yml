@@ -1,0 +1,30 @@
+unit_tests:
+  - name: test_fx_conversion_and_business_date
+    description: >
+      Payments convert to AED and USD at the rate for the order's Dubai date (not the UTC date),
+      refunds come off net, and failed charges are ignored.
+    model: int_payments__net_of_refunds
+    given:
+      - input: ref('stg_stripe__charges')
+        rows:
+          - {charge_id: usd1, order_id: o1, charge_status: succeeded, currency: USD, amount: 100.00, created_at: "2026-10-01 10:00:00"}
+          - {charge_id: aed1, order_id: o2, charge_status: succeeded, currency: AED, amount: 367.25, created_at: "2026-10-01 10:00:00"}
+          - {charge_id: late, order_id: o3, charge_status: succeeded, currency: USD, amount: 10.00, created_at: "2026-09-30 21:00:00"}
+          - {charge_id: fail, order_id: o4, charge_status: failed, currency: USD, amount: 50.00, created_at: "2026-10-01 10:00:00"}
+      - input: ref('stg_stripe__refunds')
+        rows:
+          - {charge_id: usd1, amount: 20.00, refund_status: succeeded, refunded_at: "2026-10-05 10:00:00"}
+      - input: ref('stg_stripe__disputes')
+        rows:
+          - {charge_id: none, dispute_status: won, amount: 1.00}
+      - input: ref('int_fx_rates__daily')
+        rows:
+          - {rate_date: "2026-09-30", currency: AED, units_per_usd: 4.000000}
+          - {rate_date: "2026-09-30", currency: USD, units_per_usd: 1.000000}
+          - {rate_date: "2026-10-01", currency: AED, units_per_usd: 3.672500}
+          - {rate_date: "2026-10-01", currency: USD, units_per_usd: 1.000000}
+    expect:
+      rows:
+        - {charge_id: usd1, charge_date: "2026-10-01", net_amount: 80.00, gross_amount_aed: 367.25, net_amount_aed: 293.80, gross_amount_usd: 100.00, net_amount_usd: 80.00}
+        - {charge_id: aed1, charge_date: "2026-10-01", net_amount: 367.25, gross_amount_aed: 367.25, net_amount_aed: 367.25, gross_amount_usd: 100.00, net_amount_usd: 100.00}
+        - {charge_id: late, charge_date: "2026-10-01", net_amount: 10.00, gross_amount_aed: 36.73, net_amount_aed: 36.73, gross_amount_usd: 10.00, net_amount_usd: 10.00}

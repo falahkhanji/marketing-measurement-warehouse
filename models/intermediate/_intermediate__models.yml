@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: int_fx_rates__daily
+    description: One row per date and currency (units per USD), carried forward and back from the SYNTHETIC FX seed so every calendar date has a rate.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [rate_date, currency]
+    columns:
+      - name: units_per_usd
+        data_tests: [not_null]
+
+  - name: int_payments__net_of_refunds
+    description: One row per successful Stripe payment with gross, refunded and net amounts in charge currency, AED and USD. SYNTHETIC.
+    columns:
+      - name: charge_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: net_amount_aed
+        data_tests: [not_null]
+
+  - name: int_ad_spend__unioned
+    description: Google Ads, Meta Ads and Apple Search Ads in one schema with Fivetran ad_reporting column names, spend converted to AED and USD. SYNTHETIC.
+    columns:
+      - name: ad_spend_id
+        data_tests: [unique, not_null]
+      - name: spend_aed
+        data_tests: [not_null]
+      - name: campaign_objective
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [web, app]
+
+  - name: int_ad_campaigns__latest
+    description: One row per ad campaign with its attributes from the latest export day. Feeds snap_ad_campaigns.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [platform, campaign_id]
+
+  - name: int_sessions
+    description: One row per GA4 session with its channel. SYNTHETIC.
+    columns:
+      - name: session_key
+        data_tests: [unique, not_null]
+
+  - name: int_orders__with_click_ids
+    description: One row per order tied to its marketing touch, with match_method and unmatched_reason. See the model header for the matching rules. SYNTHETIC.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: match_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [gclid, fbclid, utm, ga_client_id, appsflyer_id, unmatched]
