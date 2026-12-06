@@ -1,0 +1,11 @@
+snapshots:
+  - name: snap_ad_campaigns
+    description: >
+      Type 2 history of ad campaign attributes (name, type, objective), recorded each time dbt
+      snapshot runs. It only sees changes from its first run onward; history before that is rebuilt
+      from the daily exports in dim_campaign. SYNTHETIC data.
+    relation: ref('int_ad_campaigns__latest')
+    config:
+      unique_key: [platform, campaign_id]
+      strategy: check
+      check_cols: [campaign_name, campaign_type, campaign_objective]

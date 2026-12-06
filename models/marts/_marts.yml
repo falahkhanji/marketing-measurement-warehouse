@@ -1,0 +1,652 @@
+# Contracts, docs and tests for the marts. Every mart column has a type and a description.
+version: 2
+models:
+  - name: dim_date
+    description: One row per calendar date, {{ var('calendar_start') }} to {{ var('calendar_end') }} (exclusive). Gulf weekend is Friday and Saturday.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: date_day
+        data_type: date
+        description: Calendar date. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: week_start_date
+        data_type: date
+        description: Monday of the date's week.
+      - name: month_start_date
+        data_type: date
+        description: First day of the month.
+      - name: year_number
+        data_type: integer
+        description: Calendar year.
+      - name: month_number
+        data_type: integer
+        description: Month number, 1 to 12.
+      - name: day_of_week_number
+        data_type: integer
+        description: Day of week, 0 = Sunday to 6 = Saturday.
+      - name: is_gulf_weekend
+        data_type: boolean
+        description: True on Friday and Saturday.
+  - name: dim_channel
+    description: One row per marketing channel, from seeds/channels.csv (reference data).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: channel
+        data_type: varchar
+        description: Channel key used across the marts. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: channel_name
+        data_type: varchar
+        description: Display name.
+      - name: channel_group
+        data_type: varchar
+        description: 'Grouping: paid_search, paid_social, paid_app, owned, organic, direct, other, unattributed.'
+      - name: is_paid
+        data_type: boolean
+        description: True for channels bought from an ad platform.
+      - name: ad_platform
+        data_type: varchar
+        description: Ad platform key for paid channels; null otherwise.
+  - name: dim_currency
+    description: One row per currency in scope (AED, SAR, USD) with the published USD peg and the quoted average.
+      FX quotes are SYNTHETIC noise around the pegs.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: currency_code
+        data_type: varchar
+        description: ISO 4217 code. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: currency_name
+        data_type: varchar
+        description: Currency name.
+      - name: minor_unit_digits
+        data_type: integer
+        description: Digits after the decimal point (2 for all three).
+      - name: usd_peg_rate
+        data_type: decimal(12,6)
+        description: Published peg, units per USD.
+      - name: avg_quoted_units_per_usd
+        data_type: decimal(12,6)
+        description: Average daily quote in the FX seed, units per USD.
+      - name: first_quote_date
+        data_type: date
+        description: First date with a quote.
+      - name: last_quote_date
+        data_type: date
+        description: Last date with a quote.
+  - name: dim_campaign
+    description: One row per ad campaign and each name it was reported under, rebuilt from the daily exports (type
+      2 history). Google campaign 20481001 was renamed on day 41, so it has two rows. SYNTHETIC data; Wadi & Weft
+      is a fictional retailer.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - platform
+              - campaign_id
+              - valid_from
+    columns:
+      - name: campaign_version_key
+        data_type: varchar
+        description: Surrogate key on platform, campaign id and name. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: platform
+        data_type: varchar
+        description: 'Ad platform: google_ads, meta_ads or apple_search_ads.'
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - google_ads
+                  - meta_ads
+                  - apple_search_ads
+      - name: campaign_id
+        data_type: varchar
+        description: Platform campaign id. Stable across renames; facts join on it.
+        data_tests:
+          - not_null
+      - name: campaign_name
+        data_type: varchar
+        description: Name the campaign was reported under from valid_from to valid_to.
+      - name: campaign_type
+        data_type: varchar
+        description: Google campaign type (SEARCH, PERFORMANCE_MAX, MULTI_CHANNEL); null for Meta and Apple Search
+          Ads, whose exports have no type.
+      - name: campaign_objective
+        data_type: varchar
+        description: web (drives site purchases) or app (drives installs), inferred from the exports.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - web
+                  - app
+      - name: valid_from
+        data_type: date
+        description: First account date the campaign was reported under this name.
+        data_tests:
+          - not_null
+      - name: valid_to
+        data_type: date
+        description: Last account date under this name; null for the current name.
+      - name: is_current_name
+        data_type: boolean
+        description: True for the latest name.
+      - name: first_reported_date
+        data_type: date
+        description: First account date the campaign appears in any export.
+      - name: last_reported_date
+        data_type: date
+        description: Last account date the campaign appears in any export.
+      - name: is_paused
+        data_type: boolean
+        description: True when the campaign stopped reporting before its platform's last export date (Meta RT_Cart_KSA
+          from day 60).
+  - name: dim_customer
+    description: One row per storefront customer, including app registrants who never ordered. SYNTHETIC data; Wadi
+      & Weft is a fictional retailer.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_id
+        data_type: bigint
+        description: Storefront customer id. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: created_at
+        data_type: timestamp
+        description: Customer record created, UTC.
+      - name: country_code
+        data_type: varchar
+        description: AE or SA.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - AE
+                  - SA
+      - name: signup_platform
+        data_type: varchar
+        description: web, ios or android.
+      - name: accepts_marketing
+        data_type: boolean
+        description: Marketing consent flag.
+      - name: first_ordered_at
+        data_type: timestamp
+        description: First order time, UTC; null for non-buyers.
+      - name: first_order_date
+        data_type: date
+        description: First order date (Asia/Dubai).
+      - name: first_order_platform
+        data_type: varchar
+        description: web, ios or android.
+      - name: order_count
+        data_type: bigint
+        description: Orders placed.
+      - name: lifetime_net_revenue_aed
+        data_type: decimal(18,2)
+        description: Stripe net revenue over all orders, AED.
+      - name: is_buyer
+        data_type: boolean
+        description: True when the customer has at least one order.
+      - name: acquisition_channel
+        data_type: varchar
+        description: Channel of the first order; for app registrants with no order, the AppsFlyer install channel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel
+  - name: fct_orders
+    description: One row per Stripe payment, which is one per storefront order. Revenue is Stripe's, net of refunds.
+      Channel and campaign come from the matching in int_orders__with_click_ids. SYNTHETIC data; Wadi & Weft is
+      a fictional retailer. Results are properties of the simulation, not business findings.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: varchar
+        description: Storefront order id. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: charge_id
+        data_type: varchar
+        description: Successful Stripe charge.
+        data_tests:
+          - unique
+          - not_null
+      - name: payment_intent_id
+        data_type: varchar
+        description: Stripe payment intent.
+      - name: customer_id
+        data_type: bigint
+        description: Storefront customer.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
+      - name: ordered_at
+        data_type: timestamp
+        description: Order time, UTC.
+      - name: order_date
+        data_type: date
+        description: Order date, Asia/Dubai.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: order_platform
+        data_type: varchar
+        description: web, ios or android.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - web
+                  - ios
+                  - android
+      - name: order_surface
+        data_type: varchar
+        description: web or app.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - web
+                  - app
+      - name: country_code
+        data_type: varchar
+        description: AE or SA.
+      - name: is_first_order
+        data_type: boolean
+        description: True for the customer's first order.
+      - name: channel
+        data_type: varchar
+        description: Channel the order is tied to; unattributed when no evidence was found.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel
+      - name: campaign_id
+        data_type: varchar
+        description: Ad campaign the order is tied to, when the channel is a paid platform.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_id
+      - name: match_method
+        data_type: varchar
+        description: 'How the order was tied to marketing: gclid, fbclid, utm, ga_client_id, appsflyer_id or unmatched.'
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - gclid
+                  - fbclid
+                  - utm
+                  - ga_client_id
+                  - appsflyer_id
+                  - unmatched
+      - name: unmatched_reason
+        data_type: varchar
+        description: 'Why an order is unmatched: no_tags_and_no_ga_client_id, no_tagged_session_in_window, no_appsflyer_id,
+          appsflyer_id_not_in_installs.'
+      - name: matched_session_key
+        data_type: varchar
+        description: GA4 session used when match_method is ga_client_id.
+      - name: currency
+        data_type: varchar
+        description: Charge currency.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_currency')
+                field: currency_code
+      - name: gross_amount
+        data_type: decimal(18,2)
+        description: Charged amount, charge currency.
+      - name: refunded_amount
+        data_type: decimal(18,2)
+        description: Refunded so far, charge currency.
+      - name: net_amount
+        data_type: decimal(18,2)
+        description: Gross minus refunds, charge currency. Never negative.
+        data_tests:
+          - not_null
+      - name: gross_amount_aed
+        data_type: decimal(18,2)
+        description: Gross in AED at the order date's rate.
+      - name: net_amount_aed
+        data_type: decimal(18,2)
+        description: Net in AED at the order date's rate.
+        data_tests:
+          - not_null
+      - name: gross_amount_usd
+        data_type: decimal(18,2)
+        description: Gross in USD.
+      - name: net_amount_usd
+        data_type: decimal(18,2)
+        description: Net in USD.
+      - name: refund_count
+        data_type: bigint
+        description: Refunds on the charge.
+      - name: has_dispute
+        data_type: boolean
+        description: True when the charge has a dispute. Disputes are not netted off.
+      - name: dispute_status
+        data_type: varchar
+        description: Latest dispute status.
+  - name: fct_ad_spend_daily
+    description: One row per account date, platform and campaign. date_day is the ad account's own date (see account_timezone).
+      SYNTHETIC data; Wadi & Weft is a fictional retailer.
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - date_day
+              - platform
+              - campaign_id
+    columns:
+      - name: date_day
+        data_type: date
+        description: Account date.
+        data_tests:
+          - not_null
+      - name: platform
+        data_type: varchar
+        description: Ad platform.
+        data_tests:
+          - not_null
+      - name: campaign_id
+        data_type: varchar
+        description: Platform campaign id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_id
+      - name: campaign_name
+        data_type: varchar
+        description: Name reported on that day.
+      - name: campaign_objective
+        data_type: varchar
+        description: web or app.
+      - name: account_timezone
+        data_type: varchar
+        description: 'Time zone of date_day: Asia/Dubai, America/Los_Angeles or UTC.'
+      - name: currency_code
+        data_type: varchar
+        description: Account currency.
+      - name: spend
+        data_type: decimal(18,2)
+        description: Spend, account currency.
+      - name: spend_aed
+        data_type: decimal(18,2)
+        description: Spend in AED.
+      - name: spend_usd
+        data_type: decimal(18,2)
+        description: Spend in USD.
+      - name: impressions
+        data_type: bigint
+        description: Impressions.
+      - name: clicks
+        data_type: bigint
+        description: Clicks (link clicks on Meta, taps on Apple Search Ads).
+  - name: fct_platform_reported_conversions
+    description: 'One row per account date, platform and campaign: what the ad platform claims. Purchases for web
+      campaigns, installs for app campaigns. These are not verified outcomes. SYNTHETIC data; Wadi & Weft is a fictional
+      retailer.'
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - date_day
+              - platform
+              - campaign_id
+    columns:
+      - name: date_day
+        data_type: date
+        description: Account date the platform credits the conversion to (the click day).
+        data_tests:
+          - not_null
+      - name: platform
+        data_type: varchar
+        description: Ad platform.
+        data_tests:
+          - not_null
+      - name: campaign_id
+        data_type: varchar
+        description: Platform campaign id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_id
+      - name: campaign_objective
+        data_type: varchar
+        description: web or app.
+      - name: currency_code
+        data_type: varchar
+        description: Account currency.
+      - name: platform_reported_purchases
+        data_type: decimal(18,2)
+        description: Purchases the platform claims (Google includes its modelled conversions).
+      - name: platform_reported_purchase_value
+        data_type: decimal(18,2)
+        description: Claimed purchase value, account currency.
+      - name: platform_reported_purchase_value_aed
+        data_type: decimal(18,2)
+        description: Claimed purchase value in AED.
+      - name: platform_reported_installs
+        data_type: decimal(18,2)
+        description: Installs the platform claims for app campaigns.
+  - name: fct_sessions
+    description: One row per GA4 session. Incremental, reprocessing the last {{ var('sessions_lookback_days') }} session dates each run.
+      SYNTHETIC data; Wadi & Weft is a fictional retailer.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: session_key
+        data_type: varchar
+        description: Surrogate key on user_pseudo_id and ga_session_id. Primary key.
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: user_pseudo_id
+        data_type: varchar
+        description: GA client id.
+        data_tests:
+          - not_null
+      - name: ga_session_id
+        data_type: bigint
+        description: GA session id.
+      - name: ga_session_number
+        data_type: bigint
+        description: Session count for the user.
+      - name: session_date
+        data_type: date
+        description: Session date, Asia/Dubai.
+        data_tests:
+          - not_null
+      - name: session_start_at
+        data_type: timestamp
+        description: First event, UTC.
+      - name: session_end_at
+        data_type: timestamp
+        description: Last event, UTC.
+      - name: session_channel
+        data_type: varchar
+        description: Channel from the session's UTMs or click ids; untagged when it has neither and isn't the user's
+          first session.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel
+      - name: is_tagged
+        data_type: boolean
+        description: True when the session has UTMs or click ids.
+      - name: utm_source
+        data_type: varchar
+        description: utm_source.
+      - name: utm_medium
+        data_type: varchar
+        description: utm_medium.
+      - name: utm_campaign
+        data_type: varchar
+        description: 'utm_campaign (Google: campaign name; Meta: campaign id).'
+      - name: gclid
+        data_type: varchar
+        description: Google click id.
+      - name: fbclid
+        data_type: varchar
+        description: Meta click id, parsed from the landing URL.
+      - name: landing_page_location
+        data_type: varchar
+        description: First page URL.
+      - name: device_category
+        data_type: varchar
+        description: mobile, desktop or tablet.
+      - name: geo_country
+        data_type: varchar
+        description: Country name.
+      - name: event_count
+        data_type: bigint
+        description: Events in the session.
+      - name: page_views
+        data_type: bigint
+        description: page_view events.
+      - name: add_to_carts
+        data_type: bigint
+        description: add_to_cart events.
+      - name: purchase_events
+        data_type: bigint
+        description: purchase events.
+      - name: transaction_id
+        data_type: varchar
+        description: Order id on the session's purchase event.
+  - name: fct_channel_reconciliation
+    description: 'One row per date and channel: platform claims against Stripe-verified orders and revenue. Replaces
+      the Monday spreadsheet. Spend and claims use each ad account''s own date; verified orders and installs use
+      the Dubai date, so compare totals over a week or longer. SYNTHETIC data; Wadi & Weft is a fictional retailer.
+      Gaps are properties of the simulation, not business findings.'
+    config:
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - date_day
+              - channel
+    columns:
+      - name: date_day
+        data_type: date
+        description: Date (account date for spend and claims, Dubai date for orders and installs).
+        data_tests:
+          - not_null
+      - name: channel
+        data_type: varchar
+        description: Channel.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel
+      - name: spend_aed
+        data_type: decimal(18,2)
+        description: Ad spend, AED.
+      - name: spend_usd
+        data_type: decimal(18,2)
+        description: Ad spend, USD.
+      - name: platform_reported_web_purchases
+        data_type: decimal(18,2)
+        description: Purchases the platform claims for web campaigns.
+      - name: platform_reported_web_revenue_aed
+        data_type: decimal(18,2)
+        description: Purchase value the platform claims for web campaigns, AED.
+      - name: verified_web_orders
+        data_type: bigint
+        description: Web orders with a successful Stripe charge tied to this channel.
+      - name: verified_web_net_revenue_aed
+        data_type: decimal(18,2)
+        description: Stripe net revenue of those web orders, AED.
+      - name: web_purchase_gap
+        data_type: decimal(18,2)
+        description: Claimed web purchases minus verified web orders.
+      - name: web_revenue_gap_aed
+        data_type: decimal(18,2)
+        description: Claimed web revenue minus verified web net revenue, AED.
+      - name: verified_orders
+        data_type: bigint
+        description: All orders (web and app) tied to this channel.
+      - name: verified_app_orders
+        data_type: bigint
+        description: App orders tied to this channel.
+      - name: verified_gross_revenue_aed
+        data_type: decimal(18,2)
+        description: Stripe gross revenue of all orders, AED.
+      - name: verified_net_revenue_aed
+        data_type: decimal(18,2)
+        description: Stripe net revenue of all orders, AED.
+      - name: platform_reported_installs
+        data_type: decimal(18,2)
+        description: Installs the platform claims for app campaigns.
+      - name: appsflyer_attributed_installs
+        data_type: bigint
+        description: Installs AppsFlyer attributes to this channel (organic_app for unattributed).
