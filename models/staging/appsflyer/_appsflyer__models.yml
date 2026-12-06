@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: stg_appsflyer__installs
+    description: One row per app install from AppsFlyer raw data. SYNTHETIC. Times UTC.
+    columns:
+      - name: appsflyer_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Storefront customer id, set once the app user registers.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_shop__customers')
+                field: customer_id
+
+  - name: stg_appsflyer__in_app_events
+    description: One row per AppsFlyer in-app event. SYNTHETIC. Times UTC.
+    columns:
+      - name: in_app_event_id
+        description: Surrogate key on raw file and line.
+        data_tests: [unique, not_null]
+      - name: appsflyer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_appsflyer__installs')
+                field: appsflyer_id

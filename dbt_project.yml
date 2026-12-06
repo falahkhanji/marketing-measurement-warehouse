@@ -1,0 +1,37 @@
+# Wadi & Weft (FICTIONAL) marketing measurement warehouse.
+# Every source row is SYNTHETIC, written by generator/generate.py.
+name: wadi_weft
+version: "0.1.0"
+config-version: 2
+profile: wadi_weft
+require-dbt-version: [">=1.10.0", "<2.0.0"]
+
+model-paths: [models]
+seed-paths: [data/seeds]        # written by the generator; data/_truth is never a seed
+macro-paths: [macros]
+test-paths: [tests]
+analysis-paths: [analyses]
+snapshot-paths: [snapshots]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+vars:
+  raw_database: raw              # DuckDB: alias of the attached warehouse/raw.duckdb. Snowflake: the RAW database.
+  business_timezone: Asia/Dubai
+
+models:
+  wadi_weft:
+    staging:
+      +materialized: view
+      +schema: staging
+      ga4:
+        +materialized: table     # 278k JSON events: parse once. Becomes incremental in a later phase.
+
+seeds:
+  wadi_weft:
+    +schema: seeds
+    fx_rates_daily:
+      +column_types:
+        rate_date: date
+        currency: varchar(3)
+        units_per_usd: decimal(12,6)

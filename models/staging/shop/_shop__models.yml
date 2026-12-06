@@ -1,0 +1,79 @@
+version: 2
+
+models:
+  - name: stg_shop__customers
+    description: One row per storefront customer (web buyer or app registrant). SYNTHETIC; Wadi & Weft is fictional. Timestamps in UTC.
+    columns:
+      - name: customer_id
+        description: Storefront customer id. Primary key.
+        data_tests: [unique, not_null]
+      - name: created_at
+        description: When the customer record was created, UTC.
+        data_tests: [not_null]
+      - name: country_code
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [AE, SA]
+
+  - name: stg_shop__products
+    description: One row per product in the fictional catalog. SYNTHETIC.
+    columns:
+      - name: product_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: product_category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [apparel, home]
+
+  - name: stg_shop__orders
+    description: One row per storefront order, web or app. SYNTHETIC. ordered_at is UTC; amounts ending _aed are in dirhams.
+    columns:
+      - name: order_id
+        description: Storefront order id (WW-nnnnnn). Primary key; also written to Stripe metadata and GA4 transaction_id.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_shop__customers')
+                field: customer_id
+      - name: order_platform
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [web, ios, android]
+      - name: presentment_currency
+        description: Currency the customer was charged in. AED for the UAE, USD for Saudi Arabia.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [AED, USD]
+      - name: financial_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [paid, partially_refunded, refunded]
+
+  - name: stg_shop__order_lines
+    description: One row per product on an order. SYNTHETIC.
+    columns:
+      - name: order_line_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_shop__orders')
+                field: order_id
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_shop__products')
+                field: product_id

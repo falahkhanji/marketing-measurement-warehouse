@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: stg_ga4__events
+    description: >
+      One row per GA4 event, flattened from the BigQuery export shape. SYNTHETIC. event_at is UTC,
+      event_date is the property date (Asia/Dubai). About 8% of web purchases send no purchase event,
+      by design, so Stripe stays the source of revenue truth.
+    columns:
+      - name: event_id
+        description: Surrogate key on user_pseudo_id, ga_session_id, event timestamp and event name.
+        data_tests: [unique, not_null]
+      - name: event_name
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [first_visit, session_start, page_view, view_item, add_to_cart, begin_checkout, purchase]
+      - name: user_pseudo_id
+        description: GA client id. Matches ga_client_id in Stripe metadata.
+        data_tests: [not_null]
+      - name: ga_session_id
+        data_tests: [not_null]
+      - name: transaction_id
+        description: Storefront order id on purchase events.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_shop__orders')
+                field: order_id

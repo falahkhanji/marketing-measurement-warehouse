@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: stg_stripe__customers
+    description: One row per Stripe customer. SYNTHETIC, in Stripe's API shape. Raw email dropped.
+    columns:
+      - name: stripe_customer_id
+        description: Stripe customer id (cus_...). Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Storefront customer id from metadata.shop_customer_id.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_shop__customers')
+                field: customer_id
+
+  - name: stg_stripe__payment_intents
+    description: One row per checkout payment. SYNTHETIC. Amounts in major units of currency.
+    columns:
+      - name: payment_intent_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Storefront order id from metadata. One payment intent per order.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_shop__orders')
+                field: order_id
+      - name: currency
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [AED, USD]
+
+  - name: stg_stripe__charges
+    description: >
+      One row per charge attempt, declines included. SYNTHETIC. The UTMs, click ids, GA client id and
+      AppsFlyer id come from the metadata the storefront writes at checkout; about 14% of tracked web
+      orders lose them, by design of the simulation.
+    columns:
+      - name: charge_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: payment_intent_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_stripe__payment_intents')
+                field: payment_intent_id
+      - name: charge_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [succeeded, failed]
+      - name: currency
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [AED, USD]
+      - name: amount
+        description: Charged amount in major units of currency.
+        data_tests: [not_null]
+
+  - name: stg_stripe__refunds
+    description: One row per refund. SYNTHETIC. Refunds land 2 to 21 days after the charge.
+    columns:
+      - name: refund_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: charge_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_stripe__charges')
+                field: charge_id
+
+  - name: stg_stripe__disputes
+    description: One row per dispute. SYNTHETIC.
+    columns:
+      - name: dispute_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: charge_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_stripe__charges')
+                field: charge_id

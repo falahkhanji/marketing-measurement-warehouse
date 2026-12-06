@@ -1,0 +1,14 @@
+# Repo-local dbt profile. No secrets here: anything sensitive comes from environment variables.
+# dbt reads this file when run from the repo root (or set DBT_PROFILES_DIR to this folder).
+wadi_weft:
+  target: "{{ env_var('DBT_TARGET', 'duckdb') }}"
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('WW_DUCKDB_DIR', 'warehouse') }}/analytics.duckdb"
+      schema: main
+      threads: 4
+      attach:
+        - path: "{{ env_var('WW_DUCKDB_DIR', 'warehouse') }}/raw.duckdb"
+          alias: raw
+          read_only: true

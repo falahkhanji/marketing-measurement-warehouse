@@ -1,0 +1,144 @@
+version: 2
+
+# Raw tables as landed by load/duckdb/load_raw.py (DuckDB) or load/snowflake/02_load_raw.sql (Snowflake).
+# All rows are SYNTHETIC, written by generator/generate.py for Wadi & Weft, a fictional retailer.
+# _loaded_at is when the row landed; freshness tracks the load, the way Fivetran's _fivetran_synced would.
+
+sources:
+  - name: shop
+    description: Storefront exports (customers, catalog, orders, line items). SYNTHETIC.
+    database: "{{ var('raw_database') }}"
+    schema: shop
+    loaded_at_field: _loaded_at
+    freshness: &daily
+      warn_after: {count: 2, period: day}
+      error_after: {count: 7, period: day}
+    tables:
+      - name: customers
+        description: One row per storefront customer, including app registrants who never ordered.
+        columns:
+          - name: customer_id
+            data_tests: [unique, not_null]
+      - name: products
+        description: One row per product in the 40-item catalog.
+        columns:
+          - name: product_id
+            data_tests: [unique, not_null]
+      - name: orders
+        description: One row per storefront order, web or app.
+        columns:
+          - name: order_id
+            data_tests: [unique, not_null]
+      - name: order_lines
+        description: One row per product on an order.
+        columns:
+          - name: order_line_id
+            data_tests: [unique, not_null]
+
+  - name: stripe
+    description: Stripe API objects in their API shape (created is epoch seconds, amounts in minor units). SYNTHETIC, test-mode shape.
+    database: "{{ var('raw_database') }}"
+    schema: stripe
+    loaded_at_field: _loaded_at
+    freshness: *daily
+    tables:
+      - name: customers
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+      - name: payment_intents
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+      - name: charges
+        description: One row per charge attempt, including declined attempts before a successful one.
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+      - name: refunds
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+      - name: disputes
+        columns:
+          - name: id
+            data_tests: [unique, not_null]
+
+  - name: appsflyer
+    description: AppsFlyer raw data reports (installs, in-app events). Times are UTC. SYNTHETIC.
+    database: "{{ var('raw_database') }}"
+    schema: appsflyer
+    loaded_at_field: _loaded_at
+    freshness: *daily
+    tables:
+      - name: installs
+        columns:
+          - name: appsflyer_id
+            data_tests: [unique, not_null]
+      - name: in_app_events
+        columns:
+          - name: appsflyer_id
+            data_tests: [not_null]
+
+  - name: google_ads
+    description: Google Ads UI "Ad report" weekly CSV exports and the click_view report. Account time zone Asia/Dubai, currency AED. SYNTHETIC.
+    database: "{{ var('raw_database') }}"
+    schema: google_ads_files
+    loaded_at_field: _loaded_at
+    freshness: &weekly
+      warn_after: {count: 8, period: day}
+      error_after: {count: 14, period: day}
+    tables:
+      - name: ad_report
+        description: One row per day (Asia/Dubai) and ad. The export's two title rows are skipped at load.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [day, ad_id]
+      - name: click_view
+        description: One row per Google click that carries a gclid.
+        columns:
+          - name: gclid
+            data_tests: [unique, not_null]
+
+  - name: meta_ads
+    description: Meta Ads Manager weekly CSV exports. Account time zone America/Los_Angeles, currency USD. One week was uploaded twice on purpose. SYNTHETIC.
+    database: "{{ var('raw_database') }}"
+    schema: meta_ads_files
+    loaded_at_field: _loaded_at
+    freshness: *weekly
+    tables:
+      - name: ads_export
+        description: One row per day (America/Los_Angeles) and ad, per export file. Not unique on day and ad until the duplicate file is removed in staging.
+        columns:
+          - name: ad_id
+            data_tests: [not_null]
+
+  - name: apple_search_ads
+    description: Apple Search Ads campaign report CSV exports. Dates in UTC, currency USD. SYNTHETIC.
+    database: "{{ var('raw_database') }}"
+    schema: apple_search_ads_files
+    loaded_at_field: _loaded_at
+    freshness: *weekly
+    tables:
+      - name: campaign_report
+        description: One row per day (UTC) and ad group.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [date, ad_group_id]
+        columns:
+          - name: ad_group_id
+            data_tests: [not_null]
+
+  - name: ga4
+    description: GA4 BigQuery export events, one JSON document per event. SYNTHETIC events in the export's shape.
+    database: "{{ var('raw_database') }}"
+    schema: ga4
+    loaded_at_field: _loaded_at
+    freshness: *daily
+    tables:
+      - name: events
+        columns:
+          - name: event
+            data_tests: [not_null]
