@@ -26,7 +26,7 @@ flowchart LR
     int --> marts["Marts<br/>10 models with enforced contracts"]
     int --> snap["Snapshot<br/>campaign names, SCD2"]
     marts --> sl["MetricFlow semantic layer<br/>13 metrics"]
-    marts --> exp["Exposures<br/>planned dashboard and budget AI agent"]
+    marts --> exp["Exposures<br/>Streamlit dashboard, budget AI agent (planned)"]
     truth[("data/_truth<br/>answer key")] -.->|tests only| tests["Truth tests"]
     marts --> tests
 ```
@@ -83,7 +83,7 @@ That generates the files in `data/`, lands them in `warehouse/raw.duckdb` and bu
 | Unit tests (attribution rules and FX conversion) | 2, covering 14 cases |
 | Models / seeds / snapshot | 32 / 3 / 1 |
 
-Before dbt runs, `validate/validate.py` makes 23 checks on the generated files. GitHub Actions (`.github/workflows/dbt-ci.yml`) runs everything on every pull request and every push to main: generate, validate, load, check the data dictionary is current, lint, `dbt build`, validate the semantic layer, run the ten analyses and build the docs.
+Before dbt runs, `validate/validate.py` makes 23 checks on the generated files. GitHub Actions (`.github/workflows/dbt-ci.yml`) runs everything on every pull request and every push to main: generate, validate, load, check the data dictionary is current, lint, `dbt build`, validate the semantic layer, run the ten analyses, smoke-test the dashboard and build the docs.
 
 ## Result
 
@@ -100,6 +100,19 @@ ROAS here is revenue over web campaign spend; verified ROAS uses Stripe net reve
 The 1.547 matches the over-reporting the generator built in, and that match is partly by construction. The generator labels each order's true channel with the same rule the warehouse applies, last non-direct touch within 30 days. So the agreement shows the warehouse recovers that rule from messy inputs. It says nothing about whether last non-direct touch is the right way to give credit; that question needs an incrementality test.
 
 Against the answer key, 1,771 of 1,774 web orders land on the true channel and campaign. The other 3 have no tags and no GA4 client id and stay unattributed. App orders do worse: 1,147 of 1,470 match. The other 323 are iOS orders whose paid install AppsFlyer recorded as organic. The warehouse reports what the attribution tool can see and doesn't try to model that loss.
+
+## Dashboard
+
+![Streamlit dashboard: KPIs (spend, Stripe net revenue, over-reporting ratio 1.547, platform vs verified ROAS, CAC) and claimed vs verified web orders by channel. Synthetic data.](docs/images/dashboard.png)
+
+`dashboard/app.py` is a Streamlit app on the marts. It has four tabs. Reconciliation shows claimed vs verified orders and ROAS by channel. Trend shows the weekly over-reporting ratio, spend and verified ROAS. Campaigns has spend, claims and verified orders per campaign. Attribution audit counts the `match_method` behind every order's channel. Filters cover dates and channels. The metric definitions follow the semantic layer, and a smoke test in CI checks that the app renders and that its headline ratio equals the warehouse's.
+
+```bash
+pip install -r requirements-dashboard.txt
+streamlit run dashboard/app.py
+```
+
+It reads `warehouse/analytics.duckdb` read-only (set `MMW_DUCKDB_PATH` to point elsewhere).
 
 ## Snowflake
 
@@ -141,4 +154,5 @@ Functions that differ between engines go through dispatched macros in `macros/cr
 | `models/marts/_semantic_layer.yml` | MetricFlow semantic models and metrics |
 | `snapshots/`, `seeds/`, `tests/`, `macros/` | SCD2 snapshot, reference data, singular and truth tests, cross-database macros |
 | `analyses/` | Ten business questions; results in `docs/analysis_results.md` |
+| `dashboard/` | Streamlit dashboard on the marts, its SQL and a smoke test |
 | `docs/` | Data dictionaries, analysis results, lineage image, case study |

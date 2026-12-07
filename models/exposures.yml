@@ -1,14 +1,16 @@
 version: 2
 
-# Downstream uses of the marts. Both are later projects in the portfolio and not built yet.
+# Downstream uses of the marts. The dashboard is built (dashboard/app.py); the agent is planned.
 exposures:
   - name: measurement_dashboard
     label: Marketing measurement dashboard
     type: dashboard
-    maturity: low
+    maturity: medium
+    url: https://github.com/falahkhanji/marketing-measurement-warehouse/tree/main/dashboard
     description: >
-      Planned (portfolio project 4): spend, Stripe-verified revenue, verified vs platform ROAS and
-      over-reporting by channel, built on the marts and the semantic layer. Uses SYNTHETIC data.
+      Streamlit dashboard (dashboard/app.py): spend, Stripe-verified revenue, verified vs platform
+      ROAS, over-reporting by channel and week, campaigns and the attribution audit trail. Metric
+      definitions follow the semantic layer. Uses SYNTHETIC data.
     owner:
       name: Falah Khanji
     depends_on:
@@ -17,7 +19,7 @@ exposures:
       - ref('fct_ad_spend_daily')
       - ref('dim_campaign')
       - ref('dim_channel')
-      - ref('dim_date')
+      - ref('fct_platform_reported_conversions')
 
   - name: budget_ai_agent
     label: AI agent on the marketing data

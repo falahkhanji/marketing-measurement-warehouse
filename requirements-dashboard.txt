@@ -1,0 +1,4 @@
+# Streamlit dashboard on the marts. Install after requirements.txt.
+streamlit==1.68.0
+plotly==7.2.0
+pytest==9.0.2
