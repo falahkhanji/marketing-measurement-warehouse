@@ -88,5 +88,5 @@ GA4 sessions carry `page_referrer` on their landing events (search engine for or
 | Target | How | Status |
 | --- | --- | --- |
 | DuckDB | `python validate/validate.py` reads the files directly | Run: 23 of 23 checks pass |
-| Snowflake | `load/snowflake/01_setup.sql`, then `02_load_raw.sql` with Snowflake CLI | Written, not yet run on a live account |
+| Snowflake | `load/snowflake/01_setup.sql`, then `02_load_raw.sql` with Snowflake CLI | Run on a trial account, 7 December 2026: 359,828 rows, the same as DuckDB table by table |
 | BigQuery | `python load/bigquery/load.py --project <id>` | Dry run passes; not yet run on a live project |

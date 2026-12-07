@@ -17,7 +17,7 @@ flowchart LR
         af["AppsFlyer installs, in-app events"]
         ga4["GA4 BigQuery export"]
     end
-    files --> load["Load to a raw database<br/>DuckDB locally, Snowflake script"]
+    files --> load["Load to a raw database<br/>DuckDB locally or Snowflake"]
     load --> stg["Staging<br/>16 models"]
     seeds["Seeds<br/>channels, currencies, FX"] --> int
     stg --> int["Intermediate<br/>attribution, FX, net revenue, sessions"]
@@ -99,9 +99,35 @@ The 1.547 matches the over-reporting the generator built in, and that match is p
 
 Against the answer key, 1,771 of 1,774 web orders land on the true channel and campaign. The other 3 have no tags and no GA4 client id and stay unattributed. App orders do worse: 1,147 of 1,470 match. The other 323 are iOS orders whose paid install AppsFlyer recorded as organic. The warehouse reports what the attribution tool can see and doesn't try to model that loss.
 
+## Snowflake
+
+The same project runs on Snowflake, and gives the same answers. On 7 December 2026 I ran it on a trial account (AWS us-east-2):
+
+| Step | Result |
+| --- | --- |
+| `01_setup.sql` as ACCOUNTADMIN | Resource monitor capped at 20 credits a month, three XS warehouses that suspend after 60 seconds, RAW and ANALYTICS databases, LOADER, TRANSFORMER and REPORTER roles |
+| `02_load_raw.sql` as LOADER | 359,828 raw rows in 16 tables, the same count as DuckDB table by table |
+| `dbt build` as TRANSFORMER | 218 of 218 pass; the two answer-key tests run on DuckDB only |
+| Marts compared with DuckDB | Same row count in all 10 marts, same totals by channel, campaign and match method, and an over-reporting ratio of 1.547 on both |
+| The ten analyses | Same results on both engines, except question 6's answer-key column, which is DuckDB only |
+| Cost | Under half a credit for the whole run, including three load attempts and three builds |
+
+The run found one Snowflake-only bug that DuckDB couldn't: `COPY` with `match_by_column_name` skips column defaults, so `_loaded_at` landed empty for eight tables and `dbt source freshness` failed. The load now sets it from `metadata$start_scan_time`.
+
+To run it on your own account, install `requirements-snowflake.txt` and the Snowflake CLI (`pipx install snowflake-cli`), copy `.env.example` to `.env` and fill it in. `.env` is gitignored and `scripts/sf.sh` reads it, so no credential goes into the repo. Then:
+
+```bash
+SNOWFLAKE_ROLE=ACCOUNTADMIN scripts/sf.sh snow sql -x -f load/snowflake/01_setup.sql
+scripts/sf.sh snow sql -x -f load/snowflake/02_load_raw.sql
+scripts/sf.sh dbt build
+scripts/sf.sh snow sql -x -f load/snowflake/03_grant_reporter.sql
+```
+
+New Snowflake users get every granted role as a secondary role by default, so a session can quietly borrow privileges from ACCOUNTADMIN. I checked the role design with `use secondary roles none`: TRANSFORMER alone can read all 16 raw tables and owns every object dbt built, and REPORTER alone can read the marts but not RAW or the intermediate models.
+
 ## Other warehouses
 
-The dbt sources point at a database called `raw`. Locally that's the attached `warehouse/raw.duckdb`; on Snowflake it's the RAW database that `load/snowflake/01_setup.sql` and `02_load_raw.sql` create. Functions that differ between engines go through dispatched macros in `macros/cross_db/`, which have DuckDB and Snowflake versions. The Snowflake versions haven't run on a live account yet. There are no BigQuery versions of those macros yet, so BigQuery would need its own JSON, epoch, date-parsing and time-zone code, and the `qualify` clauses would need checking. `load/bigquery/load.py` loads the files there but has only been dry-run.
+Functions that differ between engines go through dispatched macros in `macros/cross_db/`, which have DuckDB and Snowflake versions. There are no BigQuery versions yet, so BigQuery would need its own JSON, epoch, date-parsing and time-zone code, and the `qualify` clauses would need checking. `load/bigquery/load.py` loads the files there but has only been dry-run.
 
 ## Repo map
 

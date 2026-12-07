@@ -38,4 +38,4 @@ Dates go through `dbt.date_trunc` and the project's `to_business_date` macro. Bo
 | `corr()` | 10 | Supported | Supported |
 | Scalar subqueries in the select list | 06, 10 | Supported | Supported |
 
-None of this has been run on a live Snowflake account or BigQuery project yet.
+On 7 December 2026 all ten ran on a Snowflake trial account and returned the same results as on DuckDB, apart from question 6's answer-key column. None has been run on BigQuery.
