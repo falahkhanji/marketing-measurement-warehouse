@@ -2,6 +2,8 @@
 
 A dbt project that checks what ad platforms claim against the money Stripe actually collected, built for Wadi & Weft, a fictional Dubai retailer. Every row of data is synthetic and comes from a seeded generator in this repo, so the numbers below describe the simulation and not a real business.
 
+![Animated overview: data flows from five sources through RAW, staging and intermediate models into the marts, then to the semantic layer, a dashboard and an AI agent; the platforms claim 1,760 web purchases against 1,138 verified, 1.547x](docs/images/warehouse-flow.svg)
+
 ## The problem
 
 Google and Meta each count a sale as theirs when the buyer saw or clicked one of their ads, so the same order gets claimed by both and orders that no ad drove get claimed too. A team that adds up the platform dashboards ends up with more ad-driven sales than the business made, and sets budgets on returns that never happened. This warehouse puts every order through one attribution rule, ties it to Stripe revenue, and shows the gap by channel, campaign and day.
