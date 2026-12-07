@@ -26,7 +26,8 @@ flowchart LR
     int --> marts["Marts<br/>10 models with enforced contracts"]
     int --> snap["Snapshot<br/>campaign names, SCD2"]
     marts --> sl["MetricFlow semantic layer<br/>13 metrics"]
-    marts --> exp["Exposures<br/>planned dashboard and budget AI agent"]
+    marts --> dash["Streamlit dashboard"]
+    marts --> exp["Exposures<br/>dashboard and planned AI agent"]
     truth[("data/_truth<br/>answer key")] -.->|tests only| tests["Truth tests"]
     marts --> tests
 ```
@@ -101,6 +102,17 @@ The 1.547 matches the over-reporting the generator built in, and that match is p
 
 Against the answer key, 1,771 of 1,774 web orders land on the true channel and campaign. The other 3 have no tags and no GA4 client id and stay unattributed. App orders do worse: 1,147 of 1,470 match. The other 323 are iOS orders whose paid install AppsFlyer recorded as organic. The warehouse reports what the attribution tool can see and doesn't try to model that loss.
 
+## Dashboard
+
+![The Streamlit dashboard: spend, Stripe revenue and claimed revenue tiles, claimed vs verified purchases and ROAS for Google and Meta, weekly spend and revenue, CAC, a web campaign table, match methods and app installs](docs/images/dashboard.png)
+
+`dashboard/app.py` is a Streamlit app on the DuckDB marts. It shows the over-reporting ratio, platform and verified ROAS, CAC by channel, a table of web campaigns sorted by how far each platform overstates its ROAS, how orders were tied to a channel, and app installs as the platforms and AppsFlyer count them. A date filter in the sidebar recalculates everything. The metric definitions match the semantic layer. After `dbt build`:
+
+```bash
+pip install -r requirements-dashboard.txt
+streamlit run dashboard/app.py
+```
+
 ## Snowflake
 
 The same project runs on Snowflake, and gives the same answers. On 7 December 2026 I ran it on a trial account (AWS us-east-2):
@@ -141,4 +153,5 @@ Functions that differ between engines go through dispatched macros in `macros/cr
 | `models/marts/_semantic_layer.yml` | MetricFlow semantic models and metrics |
 | `snapshots/`, `seeds/`, `tests/`, `macros/` | SCD2 snapshot, reference data, singular and truth tests, cross-database macros |
 | `analyses/` | Ten business questions; results in `docs/analysis_results.md` |
-| `docs/` | Data dictionaries, analysis results, lineage image, case study |
+| `dashboard/` | Streamlit dashboard on the marts |
+| `docs/` | Data dictionaries, analysis results, images, case study |
