@@ -103,7 +103,13 @@ Against the answer key, 1,771 of 1,774 web orders land on the true channel and c
 
 ## Dashboard
 
-![Streamlit dashboard: KPIs (spend, Stripe net revenue, over-reporting ratio 1.547, platform vs verified ROAS, CAC) and claimed vs verified web orders by channel. Synthetic data.](docs/images/dashboard.png)
+Code: [`dashboard/app.py`](dashboard/app.py). Click any screenshot to open it at full size.
+
+<a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="100%" alt="Reconciliation tab: KPIs (AED 275k spend, AED 2.10M Stripe net revenue, over-reporting ratio 1.547, platform ROAS 6.08 vs verified 3.82, CAC AED 165), claimed vs verified web orders and ROAS for Google and Meta, cost per new customer, app installs and a by-channel table. Synthetic data."></a>
+
+<a href="docs/images/dashboard-trend.png"><img src="docs/images/dashboard-trend.png" width="100%" alt="Trend tab: weekly over-reporting ratio for Google and Meta against the 1.0 line, weekly spend by channel and weekly verified ROAS. Synthetic data."></a>
+
+<a href="docs/images/dashboard-audit.png"><img src="docs/images/dashboard-audit.png" width="100%" alt="Attribution audit tab: orders by channel, split by the match method that decided each one (gclid, fbclid, UTM, GA4 session, AppsFlyer install or unmatched). Synthetic data."></a>
 
 `dashboard/app.py` is a Streamlit app on the marts. It has four tabs. Reconciliation shows claimed vs verified orders and ROAS by channel, cost per new customer, and app installs as the platforms and AppsFlyer count them. Trend shows the weekly over-reporting ratio, spend and verified ROAS. Campaigns has spend, claims and verified orders per campaign. Attribution audit counts the `match_method` behind every order's channel. Filters cover dates and channels. The metric definitions follow the semantic layer, and a smoke test in CI checks that the app renders and that its headline ratio equals the warehouse's.
 
