@@ -26,8 +26,7 @@ flowchart LR
     int --> marts["Marts<br/>10 models with enforced contracts"]
     int --> snap["Snapshot<br/>campaign names, SCD2"]
     marts --> sl["MetricFlow semantic layer<br/>13 metrics"]
-    marts --> dash["Streamlit dashboard"]
-    marts --> exp["Exposures<br/>dashboard and planned AI agent"]
+    marts --> exp["Exposures<br/>Streamlit dashboard, budget AI agent (planned)"]
     truth[("data/_truth<br/>answer key")] -.->|tests only| tests["Truth tests"]
     marts --> tests
 ```
@@ -84,7 +83,7 @@ That generates the files in `data/`, lands them in `warehouse/raw.duckdb` and bu
 | Unit tests (attribution rules and FX conversion) | 2, covering 14 cases |
 | Models / seeds / snapshot | 32 / 3 / 1 |
 
-Before dbt runs, `validate/validate.py` makes 23 checks on the generated files. GitHub Actions (`.github/workflows/dbt-ci.yml`) runs everything on every pull request and every push to main: generate, validate, load, check the data dictionary is current, lint, `dbt build`, validate the semantic layer, run the ten analyses and build the docs.
+Before dbt runs, `validate/validate.py` makes 23 checks on the generated files. GitHub Actions (`.github/workflows/dbt-ci.yml`) runs everything on every pull request and every push to main: generate, validate, load, check the data dictionary is current, lint, `dbt build`, validate the semantic layer, run the ten analyses, smoke-test the dashboard and build the docs.
 
 ## Result
 
@@ -104,14 +103,22 @@ Against the answer key, 1,771 of 1,774 web orders land on the true channel and c
 
 ## Dashboard
 
-![The Streamlit dashboard: spend, Stripe revenue and claimed revenue tiles, claimed vs verified purchases and ROAS for Google and Meta, weekly spend and revenue, CAC, a web campaign table, match methods and app installs](docs/images/dashboard.png)
+Code: [`dashboard/app.py`](dashboard/app.py). Click any screenshot to open it at full size.
 
-`dashboard/app.py` is a Streamlit app on the DuckDB marts. It shows the over-reporting ratio, platform and verified ROAS, CAC by channel, a table of web campaigns sorted by how far each platform overstates its ROAS, how orders were tied to a channel, and app installs as the platforms and AppsFlyer count them. A date filter in the sidebar recalculates everything. The metric definitions match the semantic layer. After `dbt build`:
+<a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="100%" alt="Reconciliation tab: KPIs (AED 275k spend, AED 2.10M Stripe net revenue, over-reporting ratio 1.547, platform ROAS 6.08 vs verified 3.82, CAC AED 165), claimed vs verified web orders and ROAS for Google and Meta, cost per new customer, app installs and a by-channel table. Synthetic data."></a>
+
+<a href="docs/images/dashboard-trend.png"><img src="docs/images/dashboard-trend.png" width="100%" alt="Trend tab: weekly over-reporting ratio for Google and Meta against the 1.0 line, weekly spend by channel and weekly verified ROAS. Synthetic data."></a>
+
+<a href="docs/images/dashboard-audit.png"><img src="docs/images/dashboard-audit.png" width="100%" alt="Attribution audit tab: orders by channel, split by the match method that decided each one (gclid, fbclid, UTM, GA4 session, AppsFlyer install or unmatched). Synthetic data."></a>
+
+`dashboard/app.py` is a Streamlit app on the marts. It has four tabs. Reconciliation shows claimed vs verified orders and ROAS by channel, cost per new customer, and app installs as the platforms and AppsFlyer count them. Trend shows the weekly over-reporting ratio, spend and verified ROAS. Campaigns has spend, claims and verified orders per campaign. Attribution audit counts the `match_method` behind every order's channel. Filters cover dates and channels. The metric definitions follow the semantic layer, and a smoke test in CI checks that the app renders and that its headline ratio equals the warehouse's.
 
 ```bash
 pip install -r requirements-dashboard.txt
 streamlit run dashboard/app.py
 ```
+
+It reads `warehouse/analytics.duckdb` read-only (set `MMW_DUCKDB_PATH` to point elsewhere).
 
 ## Snowflake
 
@@ -153,5 +160,5 @@ Functions that differ between engines go through dispatched macros in `macros/cr
 | `models/marts/_semantic_layer.yml` | MetricFlow semantic models and metrics |
 | `snapshots/`, `seeds/`, `tests/`, `macros/` | SCD2 snapshot, reference data, singular and truth tests, cross-database macros |
 | `analyses/` | Ten business questions; results in `docs/analysis_results.md` |
-| `dashboard/` | Streamlit dashboard on the marts |
-| `docs/` | Data dictionaries, analysis results, images, case study |
+| `dashboard/` | Streamlit dashboard on the marts, its SQL and a smoke test |
+| `docs/` | Data dictionaries, analysis results, lineage image, case study |

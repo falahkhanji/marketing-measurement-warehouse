@@ -10,7 +10,8 @@ exposures:
     description: >
       Streamlit app in dashboard/app.py (streamlit run dashboard/app.py). Shows spend, Stripe-verified
       revenue, verified vs platform ROAS, over-reporting, CAC, web campaigns, how orders were matched
-      and app installs, with the metric definitions from the semantic layer. Reads the DuckDB marts.
+      and app installs, with the metric definitions from the semantic layer. Reads the DuckDB marts;
+      a smoke test in CI renders it.
       Uses SYNTHETIC data.
     owner:
       name: Falah Khanji
@@ -20,7 +21,6 @@ exposures:
       - ref('fct_ad_spend_daily')
       - ref('fct_platform_reported_conversions')
       - ref('dim_campaign')
-      - ref('dim_date')
 
   - name: budget_ai_agent
     label: AI agent on the marketing data
