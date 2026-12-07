@@ -169,19 +169,26 @@ def campaigns(con, start: date, end: date, channels: list[str]) -> pd.DataFrame:
             group by all
         ),
         names as (
-            select campaign_id, campaign_name from marts.dim_campaign where is_current_name
+            select campaign_id, platform, campaign_name, campaign_objective
+            from marts.dim_campaign where is_current_name
         )
-        select s.channel, s.campaign_id, n.campaign_name, s.objective, s.spend_aed, s.clicks,
+        -- full outer joins: a campaign paused in the range can still have claims or orders
+        select coalesce(s.channel, n.platform) as channel,
+               coalesce(s.campaign_id, c.campaign_id, v.campaign_id) as campaign_id,
+               n.campaign_name,
+               coalesce(s.objective, n.campaign_objective) as objective,
+               coalesce(s.spend_aed, 0) as spend_aed,
+               coalesce(s.clicks, 0) as clicks,
                coalesce(c.claimed_purchases, 0) as claimed_purchases,
                coalesce(c.claimed_revenue_aed, 0) as claimed_revenue_aed,
                coalesce(v.verified_orders, 0) as verified_orders,
                coalesce(v.verified_revenue_aed, 0) as verified_revenue_aed
         from spend s
-        left join claims c using (campaign_id)
-        left join verified v using (campaign_id)
-        left join names n using (campaign_id)
-        where list_contains($channels, s.channel)
-        order by s.spend_aed desc
+        full outer join claims c on c.campaign_id = s.campaign_id
+        full outer join verified v on v.campaign_id = coalesce(s.campaign_id, c.campaign_id)
+        left join names n on n.campaign_id = coalesce(s.campaign_id, c.campaign_id, v.campaign_id)
+        where list_contains($channels, coalesce(s.channel, n.platform))
+        order by spend_aed desc
     """
     df = con.execute(sql, _params(start, end, channels)).fetchdf()
     num = df.select_dtypes("number").columns

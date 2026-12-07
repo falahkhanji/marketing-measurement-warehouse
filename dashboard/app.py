@@ -37,11 +37,6 @@ FONT = dict(family="IBM Plex Sans, system-ui, sans-serif", size=14, color="#161a
 st.set_page_config(page_title="Marketing measurement dashboard", layout="wide")
 
 
-@st.cache_resource
-def get_connection():
-    return q.connect()
-
-
 def layout(fig: go.Figure, height: int = 380, **kw) -> go.Figure:
     fig.update_layout(
         height=height,
@@ -71,8 +66,10 @@ def fmt_x(x: float, digits: int = 2) -> str:
     return "n/a" if pd.isna(x) else f"{x:.{digits}f}"
 
 
+# A fresh read-only connection per run: results reflect the latest dbt build, and the file
+# lock is released between runs so dbt can rebuild while the app is open.
 try:
-    con = get_connection()
+    con = q.connect()
 except FileNotFoundError as exc:
     st.error(str(exc))
     st.stop()
@@ -322,3 +319,5 @@ st.caption(
     "fct_platform_reported_conversions, dim_channel, dim_campaign. Attribution rule: last "
     "non-direct GA4 session within 30 days, checkout click ids and UTMs as fallback."
 )
+
+con.close()
