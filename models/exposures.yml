@@ -1,6 +1,6 @@
 version: 2
 
-# Downstream uses of the marts. The dashboard is built (dashboard/app.py); the agent is planned.
+# Downstream uses of the marts. The dashboard is in dashboard/; the agent is a later portfolio project.
 exposures:
   - name: measurement_dashboard
     label: Marketing measurement dashboard
@@ -8,25 +8,26 @@ exposures:
     maturity: medium
     url: https://github.com/falahkhanji/marketing-measurement-warehouse/tree/main/dashboard
     description: >
-      Streamlit dashboard (dashboard/app.py): spend, Stripe-verified revenue, verified vs platform
-      ROAS, over-reporting by channel and week, campaigns and the attribution audit trail. Metric
-      definitions follow the semantic layer. Uses SYNTHETIC data.
+      Streamlit app in dashboard/app.py (streamlit run dashboard/app.py). Shows spend, Stripe-verified
+      revenue, verified vs platform ROAS, over-reporting, CAC, web campaigns, how orders were matched
+      and app installs, with the metric definitions from the semantic layer. Reads the DuckDB marts;
+      a smoke test in CI renders it.
+      Uses SYNTHETIC data.
     owner:
       name: Falah Khanji
     depends_on:
       - ref('fct_channel_reconciliation')
       - ref('fct_orders')
       - ref('fct_ad_spend_daily')
-      - ref('dim_campaign')
-      - ref('dim_channel')
       - ref('fct_platform_reported_conversions')
+      - ref('dim_campaign')
 
   - name: budget_ai_agent
     label: AI agent on the marketing data
     type: application
     maturity: low
     description: >
-      Planned (portfolio project 5): an agent that answers marketing questions over MCP by reading
+      Planned: an agent that answers marketing questions over MCP by reading
       the marts and querying the semantic layer metrics, with read-only access. Uses SYNTHETIC data.
     owner:
       name: Falah Khanji

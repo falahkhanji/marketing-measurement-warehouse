@@ -105,7 +105,7 @@ Against the answer key, 1,771 of 1,774 web orders land on the true channel and c
 
 ![Streamlit dashboard: KPIs (spend, Stripe net revenue, over-reporting ratio 1.547, platform vs verified ROAS, CAC) and claimed vs verified web orders by channel. Synthetic data.](docs/images/dashboard.png)
 
-`dashboard/app.py` is a Streamlit app on the marts. It has four tabs. Reconciliation shows claimed vs verified orders and ROAS by channel. Trend shows the weekly over-reporting ratio, spend and verified ROAS. Campaigns has spend, claims and verified orders per campaign. Attribution audit counts the `match_method` behind every order's channel. Filters cover dates and channels. The metric definitions follow the semantic layer, and a smoke test in CI checks that the app renders and that its headline ratio equals the warehouse's.
+`dashboard/app.py` is a Streamlit app on the marts. It has four tabs. Reconciliation shows claimed vs verified orders and ROAS by channel, cost per new customer, and app installs as the platforms and AppsFlyer count them. Trend shows the weekly over-reporting ratio, spend and verified ROAS. Campaigns has spend, claims and verified orders per campaign. Attribution audit counts the `match_method` behind every order's channel. Filters cover dates and channels. The metric definitions follow the semantic layer, and a smoke test in CI checks that the app renders and that its headline ratio equals the warehouse's.
 
 ```bash
 pip install -r requirements-dashboard.txt

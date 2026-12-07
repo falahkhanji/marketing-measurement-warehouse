@@ -174,6 +174,36 @@ with tab_rec:
         st.plotly_chart(layout(fig, barmode="group", yaxis_title="Revenue ÷ web spend"),
                         width="stretch")
 
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Cost per new customer")
+        cac = paid.dropna(subset=["cac_aed"]).sort_values("cac_aed")
+        fig = go.Figure(go.Bar(
+            x=cac.cac_aed, y=[CHANNEL_LABELS.get(c, c) for c in cac.channel], orientation="h",
+            marker_color=[CHANNEL_COLORS.get(c, VERIFIED) for c in cac.channel],
+            text=cac.cac_aed, texttemplate="AED %{text:,.0f}", textposition="outside"))
+        fig.update_xaxes(range=[0, cac.cac_aed.max() * 1.25])
+        st.plotly_chart(layout(fig, height=260, xaxis_title="AED per new customer"), width="stretch")
+        st.caption("All of the channel's spend, web and app, over customers whose first order it brought.")
+    with right:
+        st.subheader("App installs: platform vs AppsFlyer")
+        inst = paid[paid.claimed_installs > 0]
+        labels_i = [CHANNEL_LABELS.get(c, c) for c in inst.channel]
+        fig = go.Figure()
+        fig.add_bar(y=labels_i, x=inst.claimed_installs, name="Platform reports", orientation="h",
+                    marker_color=CLAIMED, text=inst.claimed_installs, texttemplate="%{text:,.0f}",
+                    textposition="outside")
+        fig.add_bar(y=labels_i, x=inst.appsflyer_installs, name="AppsFlyer attributes", orientation="h",
+                    marker_color=VERIFIED, text=inst.appsflyer_installs, texttemplate="%{text:,.0f}",
+                    textposition="outside")
+        fig.update_xaxes(range=[0, inst.claimed_installs.max() * 1.2])
+        st.plotly_chart(layout(fig, height=260, barmode="group", xaxis_title="Installs"), width="stretch")
+        organic = summary.loc[summary.channel == "organic_app", "appsflyer_installs"].sum()
+        st.caption(
+            f"AppsFlyer counts {organic:,.0f} installs as organic in this range. In the simulation, "
+            "55% of paid iOS installs lose their attribution and land there."
+        )
+
     st.subheader("By channel")
     table = summary.assign(channel=summary.channel.map(name_of))[
         ["channel", "spend_aed", "claimed_web_purchases", "verified_web_orders",
