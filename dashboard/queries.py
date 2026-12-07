@@ -17,18 +17,44 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = ROOT / "warehouse" / "analytics.duckdb"
+# Parquet copy of the marts the dashboard reads, for hosts with no dbt build (Streamlit
+# Community Cloud). Regenerate with: python scripts/export_dashboard_snapshot.py
+SNAPSHOT_DIR = Path(__file__).resolve().parent / "snapshot"
+SNAPSHOT_TABLES = (
+    "fct_channel_reconciliation",
+    "fct_orders",
+    "fct_ad_spend_daily",
+    "fct_platform_reported_conversions",
+    "dim_channel",
+    "dim_campaign",
+)
 
 PAID = ("google_ads", "meta_ads", "apple_search_ads")
 
 
 def connect(path: str | os.PathLike | None = None) -> duckdb.DuckDBPyConnection:
+    """The built warehouse if there is one, else the committed Parquet snapshot of the marts.
+
+    MMW_SOURCE=snapshot forces the snapshot (used in CI to test the hosted path).
+    """
     db = Path(path or os.environ.get("MMW_DUCKDB_PATH", DEFAULT_DB))
-    if not db.exists():
-        raise FileNotFoundError(
-            f"{db} not found. Build the warehouse first: python generator/generate.py, "
-            "python load/duckdb/load_raw.py, dbt deps, dbt build."
-        )
-    return duckdb.connect(str(db), read_only=True)
+    if db.exists() and os.environ.get("MMW_SOURCE") != "snapshot":
+        return duckdb.connect(str(db), read_only=True)
+    if all((SNAPSHOT_DIR / f"{t}.parquet").exists() for t in SNAPSHOT_TABLES):
+        return connect_snapshot()
+    raise FileNotFoundError(
+        f"{db} not found and no snapshot in {SNAPSHOT_DIR}. Build the warehouse first: "
+        "python generator/generate.py, python load/duckdb/load_raw.py, dbt deps, dbt build."
+    )
+
+
+def connect_snapshot() -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect()
+    con.execute("create schema marts")
+    for t in SNAPSHOT_TABLES:
+        path = (SNAPSHOT_DIR / f"{t}.parquet").as_posix()
+        con.execute(f"create view marts.{t} as select * from read_parquet('{path}')")
+    return con
 
 
 def date_bounds(con) -> tuple[date, date]:

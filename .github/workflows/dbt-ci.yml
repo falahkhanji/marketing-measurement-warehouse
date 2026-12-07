@@ -64,8 +64,13 @@ jobs:
       - name: Run the ten business analyses
         run: python scripts/run_analyses.py
 
-      - name: Dashboard smoke test (Streamlit)
-        run: python -m pytest dashboard -q
+      - name: Dashboard snapshot matches the build
+        run: python scripts/export_dashboard_snapshot.py --check
+
+      - name: Dashboard smoke test (Streamlit), on the build and on the hosted snapshot
+        run: |
+          python -m pytest dashboard -q
+          MMW_SOURCE=snapshot python -m pytest dashboard -q
 
       - name: dbt docs generate
         run: dbt docs generate
