@@ -23,3 +23,5 @@ logs/
 .user.yml
 
 .DS_Store
+target_sf/
+logs_sf/

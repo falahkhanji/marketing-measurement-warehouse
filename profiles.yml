@@ -12,3 +12,17 @@ wadi_weft:
         - path: "{{ env_var('WW_DUCKDB_DIR', 'warehouse') }}/raw.duckdb"
           alias: raw
           read_only: true
+    snowflake:
+      # Everything comes from environment variables: copy .env.example to .env (gitignored),
+      # fill it in, then run commands through scripts/sf.sh, e.g. scripts/sf.sh dbt build.
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'TRANSFORMER') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'TRANSFORMING') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE', 'ANALYTICS') }}"
+      schema: dbt
+      threads: 8
+      client_session_keep_alive: false

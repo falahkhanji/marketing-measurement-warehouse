@@ -3,15 +3,18 @@
 --   snow sql -f load/snowflake/02_load_raw.sql
 -- Each raw table keeps _file and _line, the way Fivetran's file connectors land files,
 -- so staging can de-duplicate the repeated Meta export.
--- Not yet run against a live Snowflake account.
 
 use role loader;
 use warehouse loading;
 use database raw;
 
 create schema if not exists files;
+-- match_by_column_name loads by header name; the tables also carry _file, _line and _loaded_at,
+-- so the column counts differ by design. Column defaults don't apply under match_by_column_name, so those
+-- loads set _loaded_at from metadata$start_scan_time explicitly
 create or replace file format files.csv_header type = csv parse_header = true
-  field_optionally_enclosed_by = '"' null_if = ('') empty_field_as_null = true;
+  field_optionally_enclosed_by = '"' null_if = ('') empty_field_as_null = true
+  error_on_column_count_mismatch = false;
 create or replace file format files.csv_skip1 type = csv skip_header = 1
   field_optionally_enclosed_by = '"' null_if = ('') empty_field_as_null = true;
 create or replace file format files.csv_google_ads type = csv skip_header = 3   -- 2 title rows + header
@@ -91,10 +94,10 @@ create or replace table ga4.events (event variant,
   _file varchar, _line number, _loaded_at timestamp_tz default current_timestamp());
 
 -- ---------------------------------------------------------------- copy
-copy into shop.customers   from @files.ww_stage/shop/customers.csv.gz   file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
-copy into shop.products    from @files.ww_stage/shop/products.csv.gz    file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
-copy into shop.orders      from @files.ww_stage/shop/orders.csv.gz      file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
-copy into shop.order_lines from @files.ww_stage/shop/order_lines.csv.gz file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
+copy into shop.customers   from @files.ww_stage/shop/customers.csv.gz   file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
+copy into shop.products    from @files.ww_stage/shop/products.csv.gz    file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
+copy into shop.orders      from @files.ww_stage/shop/orders.csv.gz      file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
+copy into shop.order_lines from @files.ww_stage/shop/order_lines.csv.gz file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
 
 copy into stripe.customers (id, created, email, address_country, metadata, _file, _line)
   from (select $1, $2, $3, $4, parse_json($5), metadata$filename, metadata$file_row_number from @files.ww_stage/stripe/customers.csv.gz) file_format = files.csv_skip1;
@@ -102,10 +105,10 @@ copy into stripe.payment_intents (id, created, amount, currency, customer, statu
   from (select $1, $2, $3, $4, $5, $6, parse_json($7), metadata$filename, metadata$file_row_number from @files.ww_stage/stripe/payment_intents.csv.gz) file_format = files.csv_skip1;
 copy into stripe.charges (id, payment_intent, created, amount, amount_refunded, currency, customer, status, paid, failure_code, billing_country, metadata, _file, _line)
   from (select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, parse_json($12), metadata$filename, metadata$file_row_number from @files.ww_stage/stripe/charges.csv.gz) file_format = files.csv_skip1;
-copy into stripe.refunds  from @files.ww_stage/stripe/refunds.csv.gz  file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
-copy into stripe.disputes from @files.ww_stage/stripe/disputes.csv.gz file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
+copy into stripe.refunds  from @files.ww_stage/stripe/refunds.csv.gz  file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
+copy into stripe.disputes from @files.ww_stage/stripe/disputes.csv.gz file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
 
-copy into appsflyer.installs from @files.ww_stage/appsflyer/installs.csv.gz file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
+copy into appsflyer.installs from @files.ww_stage/appsflyer/installs.csv.gz file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
 copy into appsflyer.in_app_events (appsflyer_id, event_time, event_name, event_revenue, event_revenue_currency, event_value, install_time, media_source, campaign, campaign_id, platform, country_code, customer_user_id, _file, _line)
   from (select $1, $2, $3, $4, $5, try_parse_json($6), $7, $8, $9, $10, $11, $12, $13, metadata$filename, metadata$file_row_number from @files.ww_stage/appsflyer/in_app_events.csv.gz) file_format = files.csv_skip1;
 
@@ -113,7 +116,7 @@ copy into google_ads_files.ad_report (day, campaign_id, campaign, campaign_type,
   from (select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, metadata$filename, metadata$file_row_number from @files.ww_stage/google_ads/)
   pattern = '.*ad_report_.*' file_format = files.csv_google_ads;
 copy into google_ads_files.click_view from @files.ww_stage/google_ads/ pattern = '.*click_view_.*'
-  file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number);
+  file_format = files.csv_header match_by_column_name = case_insensitive include_metadata = (_file = metadata$filename, _line = metadata$file_row_number, _loaded_at = metadata$start_scan_time);
 copy into meta_ads_files.ads_export (reporting_starts, reporting_ends, day, campaign_name, campaign_id, ad_set_name, ad_set_id, ad_name, ad_id, currency, amount_spent_usd, impressions, link_clicks, purchases, purchases_conversion_value, app_installs, attribution_setting, _file, _line)
   from (select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, metadata$filename, metadata$file_row_number from @files.ww_stage/meta_ads/)
   file_format = files.csv_skip1;
