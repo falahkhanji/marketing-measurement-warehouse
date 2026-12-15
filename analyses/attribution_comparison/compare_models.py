@@ -26,6 +26,7 @@ PAID = ["google_ads", "meta_ads"]
 GOOGLE_BRAND_CAMPAIGN_ID = "20481001"  # GS_Brand_UAE, later renamed "Search | Brand | AE"
 HALF_LIFE_DAYS = 7.0
 WINDOW_DAYS = 30
+LOOKBACKS = [7, 14, 30]  # days compared in the lookback sensitivity
 MODELS = ["first touch", "last touch", "last non-direct", "linear", "time decay", "position 40/20/40",
           "markov", "shapley"]
 
@@ -120,7 +121,7 @@ def markov_shares(converting: list[list[str]], lost: list[list[str]]) -> tuple[d
 
 
 # ---------------------------------------------------------------- data
-def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, tuple[set[str], float], dict]:
+def load() -> tuple[list[dict], list[list[tuple]], dict[str, float], dict, tuple[set[str], float], dict]:
     dbt = Path(sys.executable).with_name("dbt")
     subprocess.run([str(dbt), "compile", "--quiet", "--select", "path:analyses/attribution_comparison"],
                    cwd=ROOT, check=True)
@@ -151,9 +152,11 @@ def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, tuple[s
         if o["fallback"]:
             o["path"] = [(o["warehouse"], 0.0)]
 
-    lost: dict[str, list[str]] = defaultdict(list)
-    for visitor, _, _, channel in con.execute((COMPILED / "non_converting_paths.sql").read_text()).fetchall():
-        lost[visitor].append(channel)
+    seen: dict[str, list[tuple]] = defaultdict(list)  # oldest touch first within a visitor
+    for visitor, _, start, channel in con.execute((COMPILED / "non_converting_paths.sql").read_text()).fetchall():
+        seen[visitor].append((channel, start))
+    # same shape as an order's path, with ages counted back from the visitor's last session
+    lost = [[(c, (p[-1][1] - t).total_seconds() / 86400) for c, t in p] for p in seen.values()]
 
     spend = {c: float(s) for c, s in con.execute(
         "select channel, sum(web_spend_aed) from marts.fct_channel_reconciliation group by 1").fetchall()}
@@ -175,17 +178,16 @@ def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, tuple[s
             "or session_start_at is null").fetchall()[0][0],
         "web orders missing from fct_orders or without net revenue": missing,
     }
-    return list(orders.values()), list(lost.values()), spend, meta, brand, checks
+    return list(orders.values()), lost, spend, meta, brand, checks
 
 
-def drop_direct(channels: list) -> list:
+def drop_direct(path: list[tuple]) -> list[tuple]:
     """Remove direct touches when anything else is on the path; a direct-only path stays direct."""
-    kept = [c for c in channels if (c[0] if isinstance(c, tuple) else c) != "direct"]
-    return kept or channels
+    return [t for t in path if t[0] != "direct"] or path
 
 
 # ---------------------------------------------------------------- comparison
-def compare(orders: list[dict], lost: list[list[str]], direct: str) -> dict[str, dict[str, dict[str, float]]]:
+def compare(orders: list[dict], lost: list[list[tuple]], direct: str) -> dict[str, dict[str, dict[str, float]]]:
     """{model: {"orders": {channel: n}, "revenue": {channel: aed}}}. direct is 'kept' or 'dropped'."""
     prep = drop_direct if direct == "dropped" else (lambda p: p)
     out = {}
@@ -193,7 +195,8 @@ def compare(orders: list[dict], lost: list[list[str]], direct: str) -> dict[str,
         n, rev = defaultdict(float), defaultdict(float)
         if model == "markov":
             usable = [o for o in orders if o["warehouse"] != "unattributed"]
-            shares, _ = markov_shares([[c for c, _ in prep(o["path"])] for o in usable], [prep(p) for p in lost])
+            shares, _ = markov_shares([[c for c, _ in prep(o["path"])] for o in usable],
+                                      [[c for c, _ in prep(p)] for p in lost])
             net = sum(o["net"] for o in usable)
             for c, s in shares.items():
                 n[c], rev[c] = s * len(usable), s * net
@@ -267,7 +270,63 @@ def since_last_order(orders: list[dict]) -> list[dict]:
     return out
 
 
+def within_window(orders: list[dict], lost: list[list[tuple]], days: int) -> tuple[list[dict], list[list[tuple]]]:
+    """Sensitivity: the same paths with only the touches from the last `days` days. The visit that placed the order
+    starts minutes before it, so no path empties. Must not exceed WINDOW_DAYS, which is all the SQL returns."""
+    assert days <= WINDOW_DAYS
+    out = []
+    for o in orders:
+        keep = [i for i, (_, age) in enumerate(o["path"]) if age < days]
+        out.append({**o, "path": [o["path"][i] for i in keep], "campaigns": [o["campaigns"][i] for i in keep],
+                    "starts": [o["starts"][i] for i in keep] if o["starts"] else []})
+    return out, [[t for t in p if t[1] < days] for p in lost]
+
+
+def first_orders(orders: list[dict]) -> list[dict]:
+    """Sensitivity: each client's first web order only, so no touch comes from someone who already bought here.
+    GA4 records no logins, so an earlier order is the only sign of an existing customer, and orders from before the
+    data starts can't be seen. Orders without a client id can't be linked, so they stay."""
+    seen, out = set(), []
+    for o in sorted(orders, key=lambda x: x["ordered_at"]):
+        if o["client"] is None or o["client"] not in seen:
+            out.append(o)
+        seen.add(o["client"])
+    return out
+
+
+def meta_groups(orders: list[dict], meta: dict) -> dict[str, dict[str, dict[str, float]]]:
+    """{rule: {"prospecting" | "retargeting": {"orders": n, "roas": x}}}, direct kept as a touch."""
+    group = {i: "retargeting" if name.startswith("RT_") else "prospecting" for i, (name, _) in meta.items()}
+    spend = defaultdict(float)
+    for i, (_, s) in meta.items():
+        spend[group[i]] += s
+    out = {}
+    for m in (m for m in MODELS if m not in ("markov", "shapley")):
+        n, rev = defaultdict(float), defaultdict(float)
+        for o in orders:
+            path = [(group[camp] if c == "meta_ads" else c, age) for (c, age), camp in zip(o["path"], o["campaigns"])]
+            for c, w in rule_credit(m, path).items():
+                n[c] += w
+                rev[c] += w * o["net"]
+        out[m] = {g: {"orders": n[g], "roas": rev[g] / spend[g]} for g in spend}
+    return out
+
+
 # ---------------------------------------------------------------- output
+def case_tables(cases: list[tuple], spend: dict[str, float], meta: dict) -> list[str]:
+    """Two tables over cases of (label, orders, lost): Google and Meta by model, then Meta by campaign type."""
+    by_channel, by_group = [], []
+    for label, orders, lost in cases:
+        res = compare(orders, lost, "kept")
+        for c in PAID:
+            by_channel.append([label, c] + [f"{res[m]['orders'][c]:,.0f} / {res[m]['revenue'][c] / spend[c]:.2f}" for m in MODELS])
+        groups = meta_groups(orders, meta)
+        for g in ("prospecting", "retargeting"):
+            by_group.append([label, g] + [f"{v[g]['orders']:,.0f} / {v[g]['roas']:.2f}" for v in groups.values()])
+    rules = [m for m in MODELS if m not in ("markov", "shapley")]
+    return table(["orders / ROAS", "channel"] + MODELS, by_channel) + table(["orders / ROAS", "Meta campaigns"] + rules, by_group)
+
+
 def table(header: list[str], rows: list[list[str]]) -> list[str]:
     return ["| " + " | ".join(header) + " |", "|" + " --- |" * len(header)] \
         + ["| " + " | ".join(r) + " |" for r in rows] + [""]
@@ -315,7 +374,7 @@ def main() -> None:
     lengths = Counter(0 if o["fallback"] else len(o["path"]) for o in orders)
     sets = [{c for c, _ in o["path"]} for o in orders]
     order_sets = Counter(frozenset(s) for s in sets if "unattributed" not in s)
-    all_sets = order_sets + Counter(frozenset(p) for p in lost)
+    all_sets = order_sets + Counter(frozenset(c for c, _ in p) for p in lost)
     restarted = since_last_order(orders)
     crosses = sum(len(o["path"]) for o in orders) - sum(len(o["path"]) for o in restarted)
     mature = [o for o in orders if (o["ordered_at"] - checks["data_start"]).total_seconds() >= WINDOW_DAYS * 86400]
@@ -374,6 +433,17 @@ def main() -> None:
     out += table(["case", "channel"] + MODELS, rows)
     out += ["Markov without the non-converting paths gives Google "
             f"{only['google_ads']:.1%} and Meta {only['meta_ads']:.1%} of attributed orders.", ""]
+
+    out += ["## Sensitivity: lookback window", "",
+            "The same orders with only the touches from the last 7, 14 or 30 days. Direct kept as a touch. Last touch can't "
+            "change, because the last visit is always inside the window.", ""]
+    out += case_tables([(f"{d} days", *within_window(orders, lost, d)) for d in LOOKBACKS], spend, meta)
+    new = first_orders(orders)
+    out += ["## Sensitivity: first orders only", "",
+            f"GA4 records no logins here, so returning customers can only be spotted by an earlier web order. Keeping each "
+            f"client's first order leaves {len(new):,} of {total:,} orders. Spend still includes ads shown to existing "
+            "customers, so ROAS is slightly low.", ""]
+    out += case_tables([("all orders", orders, lost), ("first orders only", new, lost)], spend, meta)
 
     text = "\n".join(out)
     print(text)
