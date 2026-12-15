@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPILED = ROOT / "target" / "compiled" / "wadi_weft" / "analyses" / "attribution_comparison"
 CHANNELS = ["google_ads", "meta_ads", "email", "organic_search", "organic_social", "referral", "direct"]
 PAID = ["google_ads", "meta_ads"]
+GOOGLE_BRAND_CAMPAIGN_ID = "20481001"  # GS_Brand_UAE, later renamed "Search | Brand | AE"
 HALF_LIFE_DAYS = 7.0
 WINDOW_DAYS = 30
 MODELS = ["first touch", "last touch", "last non-direct", "linear", "time decay", "position 40/20/40",
@@ -161,7 +162,9 @@ def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, tuple[s
         "where platform = 'meta_ads' and campaign_objective = 'web' group by 1 order by 1").fetchall()}
     brand_rows = con.execute(
         "select campaign_id, campaign_name, sum(spend_aed) from marts.fct_ad_spend_daily where platform = 'google_ads' "
-        "and campaign_objective = 'web' and lower(campaign_name) like '%brand%' group by 1, 2").fetchall()
+        "and campaign_id = ? group by 1, 2", [GOOGLE_BRAND_CAMPAIGN_ID]).fetchall()
+    if not brand_rows:
+        raise SystemExit(f"no spend found for the Google brand campaign {GOOGLE_BRAND_CAMPAIGN_ID}")
     brand = ({x for i, n, _ in brand_rows for x in (i, n)}, sum(float(s) for _, _, s in brand_rows))
     checks = {
         "data_start": con.execute("select min(session_start_at) from intermediate.int_sessions").fetchall()[0][0],
