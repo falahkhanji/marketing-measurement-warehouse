@@ -119,7 +119,7 @@ def markov_shares(converting: list[list[str]], lost: list[list[str]]) -> tuple[d
 
 
 # ---------------------------------------------------------------- data
-def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, dict]:
+def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, tuple[set[str], float], dict]:
     dbt = Path(sys.executable).with_name("dbt")
     subprocess.run([str(dbt), "compile", "--quiet", "--select", "path:analyses/attribution_comparison"],
                    cwd=ROOT, check=True)
@@ -159,6 +159,10 @@ def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, dict]:
     meta = {i: (n, float(s)) for i, n, s in con.execute(
         "select campaign_id, max(campaign_name), sum(spend_aed) from marts.fct_ad_spend_daily "
         "where platform = 'meta_ads' and campaign_objective = 'web' group by 1 order by 1").fetchall()}
+    brand_rows = con.execute(
+        "select campaign_id, campaign_name, sum(spend_aed) from marts.fct_ad_spend_daily where platform = 'google_ads' "
+        "and campaign_objective = 'web' and lower(campaign_name) like '%brand%' group by 1, 2").fetchall()
+    brand = ({x for i, n, _ in brand_rows for x in (i, n)}, sum(float(s) for _, _, s in brand_rows))
     checks = {
         "data_start": con.execute("select min(session_start_at) from intermediate.int_sessions").fetchall()[0][0],
         "duplicate session keys": con.execute(
@@ -168,7 +172,7 @@ def load() -> tuple[list[dict], list[list[str]], dict[str, float], dict, dict]:
             "or session_start_at is null").fetchall()[0][0],
         "web orders missing from fct_orders or without net revenue": missing,
     }
-    return list(orders.values()), list(lost.values()), spend, meta, checks
+    return list(orders.values()), list(lost.values()), spend, meta, brand, checks
 
 
 def drop_direct(channels: list) -> list:
@@ -229,6 +233,24 @@ def meta_campaigns(orders: list[dict], meta: dict, direct: str) -> list[list[str
     return table(["orders / ROAS"] + rules, rows)
 
 
+def google_brand_split(orders: list[dict], spend: dict[str, float], brand: tuple[set[str], float]) -> dict:
+    """{model: {"brand" | "nonbrand" | "meta_ads": verified ROAS}}, direct kept as a touch. Google UTMs carry the
+    campaign name, so a touch is brand when its campaign is any name or id of a brand campaign."""
+    labels, brand_spend = brand
+    out = {}
+    for m in (m for m in MODELS if m not in ("markov", "shapley")):
+        rev = defaultdict(float)
+        for o in orders:
+            path = [(("brand" if camp in labels else "nonbrand") if c == "google_ads" else c, age)
+                    for (c, age), camp in zip(o["path"], o["campaigns"])]
+            for c, w in rule_credit(m, path).items():
+                rev[c] += w * o["net"]
+        out[m] = {"brand": rev["brand"] / brand_spend,
+                  "nonbrand": rev["nonbrand"] / (spend["google_ads"] - brand_spend),
+                  "meta_ads": rev["meta_ads"] / spend["meta_ads"]}
+    return out
+
+
 def since_last_order(orders: list[dict]) -> list[dict]:
     """Sensitivity: start each path after the client's previous web order. If no session is left, the order
     keeps the warehouse's channel, as an order with no session does in the base case."""
@@ -274,7 +296,7 @@ def main() -> None:
     args = ap.parse_args()
     markdown = Path(args.markdown).resolve() if args.markdown else None
 
-    orders, lost, spend, meta, checks = load()
+    orders, lost, spend, meta, brand, checks = load()
     total = len(orders)
     kept, dropped = compare(orders, lost, "kept"), compare(orders, lost, "dropped")
 
@@ -314,6 +336,11 @@ def main() -> None:
     out += meta_campaigns(orders, meta, "kept") + ["Direct dropped:", ""] + meta_campaigns(orders, meta, "dropped")
     out += [f"Direct kept, only the {len(mature):,} orders with a full 30-day window (orders are comparable across "
             "models; ROAS is not, because spend covers the whole period):", ""] + meta_campaigns(mature, meta, "kept")
+    split = google_brand_split(orders, spend, brand)
+    out += ["## Google with and without brand search: verified ROAS", "",
+            "Direct kept as a touch. Brand search is the one brand campaign, under both of its names.", ""]
+    out += table(["verified ROAS"] + list(split), [[label] + [f"{v[k]:.2f}" for v in split.values()] for label, k in (
+        ("Google brand search", "brand"), ("Google without brand search", "nonbrand"), ("Meta", "meta_ads"))])
     out += ["## Path length", "", "Sessions in the 30 days before the order. 0 means no session: the order keeps the "
             "channel the checkout fallback gave it.", ""]
     out += table(["sessions", "orders", "share"], [[str(k), f"{v:,}", f"{v / total:.1%}"] for k, v in sorted(lengths.items())])

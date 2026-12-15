@@ -80,6 +80,16 @@ Direct kept, only the 1,142 orders with a full 30-day window (orders are compara
 | all prospecting (AED 58,787) | 125.0 / 1.32 | 54.0 / 0.56 | 80.0 / 0.83 | 89.4 / 0.94 | 79.8 / 0.84 | 89.1 / 0.94 |
 | all retargeting (AED 21,919) | 10.0 / 0.35 | 116.0 / 3.32 | 133.0 / 3.85 | 65.2 / 1.93 | 79.9 / 2.31 | 63.7 / 1.87 |
 
+## Google with and without brand search: verified ROAS
+
+Direct kept as a touch. Brand search is the one brand campaign, under both of its names.
+
+| verified ROAS | first touch | last touch | last non-direct | linear | time decay | position 40/20/40 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Google brand search | 15.65 | 13.44 | 14.21 | 14.16 | 13.92 | 14.38 |
+| Google without brand search | 3.61 | 2.27 | 2.80 | 2.87 | 2.71 | 2.92 |
+| Meta | 1.71 | 2.18 | 2.70 | 2.03 | 2.09 | 1.97 |
+
 ## Path length
 
 Sessions in the 30 days before the order. 0 means no session: the order keeps the channel the checkout fallback gave it.
