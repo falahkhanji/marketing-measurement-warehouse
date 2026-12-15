@@ -145,3 +145,43 @@ Direct kept as a touch unless stated.
 | only the 1,142 orders with a full 30-day window | meta_ads | 135 (11.8%) | 170 (14.9%) | 213 (18.7%) | 155 (13.5%) | 160 (14.0%) | 153 (13.4%) | 190 (16.6%) | 154 (13.5%) |
 
 Markov without the non-converting paths gives Google 36.8% and Meta 17.0% of attributed orders.
+
+## Sensitivity: lookback window
+
+The same orders with only the touches from the last 7, 14 or 30 days. Direct kept as a touch. Last touch can't change, because the last visit is always inside the window.
+
+| orders / ROAS | channel | first touch | last touch | last non-direct | linear | time decay | position 40/20/40 | markov | shapley |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 days | google_ads | 822 / 4.82 | 696 / 4.08 | 763 / 4.49 | 757 / 4.44 | 748 / 4.39 | 758 / 4.45 | 681 / 4.05 | 757 / 4.44 |
+| 7 days | meta_ads | 264 / 2.08 | 278 / 2.18 | 333 / 2.62 | 274 / 2.16 | 276 / 2.17 | 272 / 2.14 | 295 / 2.34 | 271 / 2.13 |
+| 14 days | google_ads | 908 / 5.27 | 696 / 4.08 | 785 / 4.62 | 792 / 4.63 | 769 / 4.51 | 798 / 4.66 | 675 / 4.02 | 790 / 4.61 |
+| 14 days | meta_ads | 228 / 1.83 | 278 / 2.18 | 343 / 2.69 | 259 / 2.05 | 266 / 2.10 | 255 / 2.02 | 301 / 2.39 | 256 / 2.02 |
+| 30 days | google_ads | 949 / 5.56 | 696 / 4.08 | 792 / 4.65 | 803 / 4.70 | 772 / 4.53 | 815 / 4.77 | 671 / 3.99 | 800 / 4.67 |
+| 30 days | meta_ads | 215 / 1.71 | 278 / 2.18 | 346 / 2.70 | 256 / 2.03 | 265 / 2.09 | 249 / 1.97 | 303 / 2.41 | 253 / 2.00 |
+
+| orders / ROAS | Meta campaigns | first touch | last touch | last non-direct | linear | time decay | position 40/20/40 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 days | prospecting | 165 / 1.82 | 92 / 0.97 | 117 / 1.23 | 128 / 1.40 | 123 / 1.34 | 128 / 1.39 |
+| 7 days | retargeting | 99 / 2.79 | 186 / 5.43 | 216 / 6.32 | 146 / 4.19 | 152 / 4.40 | 144 / 4.14 |
+| 14 days | prospecting | 183 / 2.02 | 92 / 0.97 | 123 / 1.29 | 138 / 1.50 | 129 / 1.39 | 137 / 1.49 |
+| 14 days | retargeting | 45 / 1.34 | 186 / 5.43 | 220 / 6.43 | 121 / 3.51 | 137 / 3.99 | 117 / 3.43 |
+| 30 days | prospecting | 197 / 2.14 | 92 / 0.97 | 125 / 1.30 | 144 / 1.55 | 131 / 1.41 | 143 / 1.55 |
+| 30 days | retargeting | 18 / 0.55 | 186 / 5.43 | 221 / 6.46 | 112 / 3.31 | 134 / 3.91 | 106 / 3.12 |
+
+## Sensitivity: first orders only
+
+GA4 records no logins here, so returning customers can only be spotted by an earlier web order. Keeping each client's first order leaves 1,717 of 1,774 orders. Spend still includes ads shown to existing customers, so ROAS is slightly low.
+
+| orders / ROAS | channel | first touch | last touch | last non-direct | linear | time decay | position 40/20/40 | markov | shapley |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| all orders | google_ads | 949 / 5.56 | 696 / 4.08 | 792 / 4.65 | 803 / 4.70 | 772 / 4.53 | 815 / 4.77 | 671 / 3.99 | 800 / 4.67 |
+| all orders | meta_ads | 215 / 1.71 | 278 / 2.18 | 346 / 2.70 | 256 / 2.03 | 265 / 2.09 | 249 / 1.97 | 303 / 2.41 | 253 / 2.00 |
+| first orders only | google_ads | 921 / 5.36 | 686 / 4.02 | 779 / 4.58 | 788 / 4.60 | 758 / 4.44 | 797 / 4.65 | 657 / 3.90 | 784 / 4.57 |
+| first orders only | meta_ads | 209 / 1.67 | 265 / 2.05 | 331 / 2.56 | 244 / 1.93 | 253 / 1.98 | 239 / 1.88 | 290 / 2.30 | 241 / 1.89 |
+
+| orders / ROAS | Meta campaigns | first touch | last touch | last non-direct | linear | time decay | position 40/20/40 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| all orders | prospecting | 197 / 2.14 | 92 / 0.97 | 125 / 1.30 | 144 / 1.55 | 131 / 1.41 | 143 / 1.55 |
+| all orders | retargeting | 18 / 0.55 | 186 / 5.43 | 221 / 6.46 | 112 / 3.31 | 134 / 3.91 | 106 / 3.12 |
+| first orders only | prospecting | 193 / 2.11 | 91 / 0.97 | 124 / 1.30 | 141 / 1.52 | 129 / 1.39 | 141 / 1.52 |
+| first orders only | retargeting | 16 / 0.51 | 174 / 4.96 | 207 / 5.95 | 103 / 3.01 | 124 / 3.56 | 98 / 2.85 |
