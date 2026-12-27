@@ -17,24 +17,26 @@ def input_data(df: pd.DataFrame, channels: list[str]):
     return b.build()
 
 
-def experiment_prior(data, test: dict):
-    """Meridian's own calibration builder turns the test into an ROI prior for that channel.
+def experiment_prior(data, tests: list[dict]):
+    """Meridian's own calibration builder turns each test into an ROI prior for its channel.
 
-    Every other channel keeps the default prior, LogNormal(0.2, 0.9).
+    Every untested channel keeps the default prior, LogNormal(0.2, 0.9).
     """
-    return prior_builder.CalibrationBuilder(data).with_incrementality_experiment_result(
-        test["channel"], point_estimates=test["roi"], standard_errors=test["se"],
-        experiment_kpi_types="revenue", experiment_total_spends=test["typical_spend"],
-        experiment_start_dates=test["start"], experiment_end_dates=test["end"],
-    ).build()
+    b = prior_builder.CalibrationBuilder(data)
+    for t in tests:
+        b = b.with_incrementality_experiment_result(
+            t["channel"], point_estimates=t["roi"], standard_errors=t["se"],
+            experiment_kpi_types="revenue", experiment_total_spends=t["typical_spend"],
+            experiment_start_dates=t["start"], experiment_end_dates=t["end"])
+    return b.build()
 
 
-def fit(df: pd.DataFrame, cfg: dict, seed: int, test: dict | None = None):
+def fit(df: pd.DataFrame, cfg: dict, seed: int, test: dict | list[dict] | None = None):
     channels = list(cfg["channels"])
     data = input_data(df, channels)
     prior = prior_distribution.PriorDistribution()
     if test:
-        prior = prior_distribution.PriorDistribution(roi_m=experiment_prior(data, test).roi_m)
+        prior = prior_distribution.PriorDistribution(roi_m=experiment_prior(data, test if isinstance(test, list) else [test]).roi_m)
     m = model.Meridian(input_data=data, model_spec=spec.ModelSpec(prior=prior, max_lag=cfg["time"]["max_lag"],
                                                                   knots=cfg["model"]["knots"]))
     k = cfg["model"]

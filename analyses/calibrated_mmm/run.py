@@ -6,6 +6,7 @@ Writes results/seed_<seed>.json. The main seed also writes the national table an
 Nothing here reads the true returns except the hypothetical precise test and the block marked SCORING.
 """
 import argparse
+import gc
 import json
 import time
 from pathlib import Path
@@ -45,10 +46,22 @@ def optimise(m, df, cfg) -> list[float]:
     return (res.optimized_data.spend.values / res.nonoptimized_data.spend.values).tolist()
 
 
+def free_memory():
+    """Drop compiled functions and the last fit. Three fits in one process otherwise outgrow a laptop."""
+    import jax
+    gc.collect()
+    jax.clear_caches()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, required=True)
-    seed = ap.parse_args().seed
+    ap.add_argument("--refit", choices=["uncalibrated", "calibrated", "precise", "precise_all", "true_demand"],
+                    help="fit one model again with double the warm-up, after it missed the R-hat limit. "
+                         "precise_all is an extra fit: a hypothetical precise test on every channel. "
+                         "true_demand is a diagnosis: no test, but the noisy index replaced by the real demand")
+    args = ap.parse_args()
+    seed = args.seed
     cfg, t0 = load_config(), time.time()
     channels, last = list(cfg["channels"]), cfg["optimiser"]["weeks"]
     w = simulate(cfg, seed)
@@ -75,6 +88,44 @@ def main():
         }
         return draws
 
+    def true_quarter(mult):
+        q = slice(w.burn + cfg["time"]["model_weeks"] - last, w.burn + cfg["time"]["model_weeks"])
+        return w.media_revenue(w.spend * np.asarray(mult)[:, None, None])[:, :, q].sum((1, 2))
+
+    if args.refit:
+        path = HERE / "results" / f"seed_{seed}.json"
+        old = json.loads(path.read_text())
+        for k in ("adapt", "burnin"):
+            cfg["model"][k] *= 2
+        test = {"uncalibrated": None, "calibrated": old["geo_test"],
+                "precise": {**old["geo_test"], **old["precise_test"]}}.get(args.refit)
+        if args.refit == "precise_all":
+            # Hypothetical, like the precise test: true ROI plus noise, at a quarter of each real test's error
+            rng, test = np.random.default_rng([seed, 100]), []
+            window = slice(w.burn, w.burn + cfg["time"]["model_weeks"])
+            for k, c in enumerate(channels):
+                t = run_geo_test(w, c)
+                se = t["se"] / cfg["precise_test"]["se_divisor"]
+                roi = w.media_revenue(w.spend)[k][:, window].sum() / w.spend[k][:, window].sum()
+                test.append({**t, "se": se, "roi": float(roi + se * rng.normal())})
+            out["precise_all_tests"] = [{x: t[x] for x in ("channel", "roi", "se")} for t in test]
+        if args.refit == "true_demand":
+            per_head = w.baseline / w.population[:, None]
+            window = slice(w.burn, w.burn + cfg["time"]["model_weeks"])
+            df["demand_index"] = (per_head / per_head.mean())[:, window].ravel()
+        record(args.refit, mf.fit(df, cfg, seed + 1, test))
+        new = out["models"][args.refit]
+        new["true_quarter_change"] = float((true_quarter(new["multipliers"]) - true_quarter(np.ones(len(channels)))).sum())
+        if args.refit in old["models"]:
+            new["refit_after_max_rhat"] = old["models"][args.refit]["diagnostics"]["max_rhat"]
+        old = json.loads(path.read_text())  # another refit may have finished meanwhile
+        if args.refit == "precise_all":
+            old["precise_all_tests"] = out["precise_all_tests"]
+        old["models"][args.refit] = new
+        path.write_text(json.dumps(old, indent=1))
+        print(seed, "refit", args.refit, new["diagnostics"])
+        return
+
     draws = record("uncalibrated", mf.fit(df, cfg, seed))
     # Rule fixed in the prompt: widest 90% ROI interval times spend
     width = np.quantile(draws, 0.95, axis=0) - np.quantile(draws, 0.05, axis=0)
@@ -89,6 +140,7 @@ def main():
         nat["demand_index"] = idx.to_numpy()
         nat.to_csv(res / "national_weekly.csv", index=False)
         (res / "geo_test.json").write_text(json.dumps({"channels": channels, "geo_test": test}, indent=1))
+    free_memory()
     cal = mf.fit(df, cfg, seed, test)
     prior = np.asarray(cal.inference_data.prior["roi_m"]).reshape(-1, len(channels))
     out["calibrated_prior_roi"] = summary(prior)
@@ -101,14 +153,12 @@ def main():
     se = test["se"] / cfg["precise_test"]["se_divisor"]
     precise = {**test, "se": se, "roi": float(true_roi + se * np.random.default_rng([seed, 99]).normal())}
     out["precise_test"] = {"roi": precise["roi"], "se": se}
+    del cal
+    free_memory()
     record("precise", mf.fit(df, cfg, seed, precise))
 
     # ---------------- SCORING: the only place the answer key is read ----------------
     s = slice(w.burn, w.burn + cfg["time"]["model_weeks"])
-    q = slice(s.stop - last, s.stop)
-
-    def true_quarter(mult):
-        return w.media_revenue(w.spend * np.asarray(mult)[:, None, None])[:, :, q].sum((1, 2))
     base = true_quarter(np.ones(len(channels)))
     out["truth"] = {"roi_window": (w.media_revenue(w.spend)[:, :, s].sum((1, 2)) / w.spend[:, :, s].sum((1, 2))).tolist(),
                     "quarter_now": float(base.sum())}

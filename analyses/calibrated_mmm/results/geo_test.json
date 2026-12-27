@@ -1,0 +1,23 @@
+{
+ "channels": [
+  "google_brand",
+  "google_generic",
+  "google_pmax",
+  "meta_prospecting",
+  "meta_retargeting"
+ ],
+ "geo_test": {
+  "channel": "google_brand",
+  "roi": 5.447879658624685,
+  "se": 2.7086810645117136,
+  "dof": 9,
+  "zones_dark": 10,
+  "zones_live": 10,
+  "spend_withheld": 102229.4230760014,
+  "typical_spend": 208997.3966911014,
+  "start": "2025-09-01",
+  "end": "2025-10-26",
+  "measured_until": "2025-11-23",
+  "revenue_change_dark": -0.08391680599279916
+ }
+}

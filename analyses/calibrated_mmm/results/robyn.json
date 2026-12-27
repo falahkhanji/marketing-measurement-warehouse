@@ -1,0 +1,48 @@
+{
+  "robyn_version": "3.11.1.9001",
+  "iterations": 2000,
+  "trials": 5,
+  "channels": ["google_brand", "google_generic", "google_pmax", "meta_prospecting", "meta_retargeting"],
+  "calibration": [
+    {
+      "channel": "google_brand",
+      "liftStartDate": "2025-07-07",
+      "liftEndDate": "2025-08-25",
+      "liftAbs": 761854.20912,
+      "spend": 139844.17,
+      "confidence": 0.9,
+      "metric": "revenue",
+      "calibration_scope": "total"
+    }
+  ],
+  "uncalibrated": {
+    "solution": "5_1913_1",
+    "candidates": 113,
+    "roi": [0.556535, 0.581367, 0.587941, 0.551153, 0.563225],
+    "candidates_p05": [0.455216, 0.562623, 0.464123, 0.474523, 0.390071],
+    "candidates_p95": [0.704681, 0.695738, 0.690786, 0.66134, 0.696033],
+    "nrmse_train": 0.054986,
+    "nrmse_val": 0.078037,
+    "nrmse_test": 0.113311,
+    "rsq_train": 0.938678,
+    "rsq_val": 0.903804,
+    "rsq_test": 0.700664,
+    "decomp_rssd": 0.013914,
+    "mape_lift": 0
+  },
+  "calibrated": {
+    "solution": "4_1428_1",
+    "candidates": 112,
+    "roi": [5.917589, 1.62244, 1.497839, 1.381801, 1.849914],
+    "candidates_p05": [4.763058, 0.494332, 0.622675, 0.390247, 0.74773],
+    "candidates_p95": [6.634746, 2.290643, 2.097116, 1.661853, 3.030805],
+    "nrmse_train": 0.073407,
+    "nrmse_val": 0.120108,
+    "nrmse_test": 0.161349,
+    "rsq_train": 0.889152,
+    "rsq_val": 0.764954,
+    "rsq_test": 0.54393,
+    "decomp_rssd": 0.21464,
+    "mape_lift": 0.003862
+  }
+}

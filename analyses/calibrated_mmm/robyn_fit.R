@@ -29,7 +29,7 @@ inputs <- function(calibration = NULL) {
 
 fit <- function(i, seed = 20261227) {
   o <- robyn_run(InputCollect = i, iterations = iterations, trials = trials, ts_validation = TRUE,
-                 add_penalty_factor = FALSE, cores = 3, seed = seed, quiet = FALSE)
+                 add_penalty_factor = FALSE, cores = as.integer(Sys.getenv("ROBYN_CORES", "3")), seed = seed, quiet = FALSE)
   c <- robyn_outputs(i, o, pareto_fronts = "auto", csv_out = NULL, clusters = FALSE, export = FALSE,
                      plot_pareto = FALSE, quiet = TRUE)
   h <- c$resultHypParam

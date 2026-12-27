@@ -101,6 +101,11 @@ The 1.547 matches the over-reporting the generator built in, and that match is p
 
 Against the answer key, 1,771 of 1,774 web orders land on the true channel and campaign. The other 3 have no tags and no GA4 client id and stay unattributed. App orders do worse: 1,147 of 1,470 match. The other 323 are iOS orders whose paid install AppsFlyer recorded as organic. The warehouse reports what the attribution tool can see and doesn't try to model that loss.
 
+## Further analyses
+
+- [`analyses/attribution_comparison`](analyses/attribution_comparison): eight attribution models on the same verified orders.
+- [`analyses/calibrated_mmm`](analyses/calibrated_mmm): a marketing mix model in Meridian and Robyn, calibrated with a geo test and graded against a known answer. It uses its own, longer simulation, and isn't part of CI.
+
 ## Dashboard
 
 Code: [`dashboard/app.py`](dashboard/app.py). Click any screenshot to open it at full size.

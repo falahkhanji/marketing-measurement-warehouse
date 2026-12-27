@@ -14,7 +14,7 @@ RES = HERE / "results"
 CFG = load_config()
 CH = list(CFG["channels"])
 LABEL = {k: v["label"] for k, v in CFG["channels"].items()}
-A, B = "uncalibrated", "calibrated"
+A, B, H = "uncalibrated", "calibrated", "precise"
 
 
 def load():
@@ -29,24 +29,30 @@ def esc(s):
     return s.replace("&", "&amp;")
 
 
-def fig_roi(run) -> str:
-    """ROI per channel: median and 90% interval before and after the test, against the true value."""
-    x0, x1, row, top = 190, 660, 62, 14
+def fig_roi(run, phone=False) -> str:
+    """ROI per channel: median and 90% interval before and after the test, against the true value.
+
+    The phone version puts each label above its row, so the whole scale fits without scrolling.
+    """
+    x0, x1, row, top, width = (10, 350, 84, 10, 360) if phone else (190, 660, 62, 14, 680)
     hi = max(max(run["models"][m]["roi"]["p95"]) for m in (A, B))
     hi = max(hi, max(run["truth"]["roi_window"]))
     step = 1 if hi <= 7 else 2
     top_v = np.ceil(hi / step) * step
     X = lambda v: x0 + (x1 - x0) * v / top_v
     h = top + row * len(CH)
-    s = [f'<svg class="mm" viewBox="0 0 680 {h + 26}" role="img" aria-label="ROI by channel before and after calibration, with the true value.">']
-    for g in np.arange(0, top_v + .01, step):
+    s = [f'<svg class="mm" viewBox="0 0 {width} {h + 26}" role="img" aria-label="ROI by channel before and after calibration, with the true value.">']
+    for g in np.arange(0, top_v + .01, step * (2 if phone else 1)):
         s.append(f'<line class="g" x1="{X(g):.1f}" x2="{X(g):.1f}" y1="{top - 6}" y2="{h}"/>'
                  f'<text class="t" x="{X(g):.1f}" y="{h + 20}" text-anchor="middle">{g:g}</text>')
     for i, c in enumerate(CH):
-        y = top + row * i + row / 2
+        y = top + row * i + (row / 2 + 14 if phone else row / 2)
         tested = c == run["geo_test"]["channel"]
-        s.append(f'<text class="r" x="0" y="{y + (0 if tested else 5):.1f}">{LABEL[c]}</text>')
-        if tested:
+        if phone:
+            s.append(f'<text class="r" x="0" y="{y - 28:.1f}">{LABEL[c]}{" (tested)" if tested else ""}</text>')
+        else:
+            s.append(f'<text class="r" x="0" y="{y + (0 if tested else 5):.1f}">{LABEL[c]}</text>')
+        if tested and not phone:
             s.append(f'<text class="t" x="0" y="{y + 17:.1f}">geo test run here</text>')
         for m, cls, dy in ((A, "un", -9), (B, "ca", 9)):
             r = run["models"][m]["roi"]
@@ -114,9 +120,9 @@ def main():
            f"Spend withheld AED {t['spend_withheld']:,.0f}. True ROI {tr['roi_window'][k]:.2f}.", "",
            "Prior that Meridian's CalibrationBuilder made from it: " + iv(run["calibrated_prior_roi"], k) + ".", ""]
     md += ["## ROI, median and 90% interval", ""]
-    md.append(table(["Channel", "Spend, AED", "Meridian, no test", "Meridian, calibrated"]
+    md.append(table(["Channel", "Spend, AED", "Meridian, no test", "Meridian, calibrated", "Meridian, hypothetical precise test"]
                     + (["Robyn, no test", "Robyn, calibrated"] if rob else []) + ["Truth"],
-                    [[LABEL[c], f"{run['spend_window'][i]:,.0f}", iv(run["models"][A]["roi"], i), iv(run["models"][B]["roi"], i)]
+                    [[LABEL[c], f"{run['spend_window'][i]:,.0f}", iv(run["models"][A]["roi"], i), iv(run["models"][B]["roi"], i), iv(run["models"][H]["roi"], i)]
                      + ([f"{rob[m]['roi'][i]:.2f} [{rob[m]['candidates_p05'][i]:.2f} to {rob[m]['candidates_p95'][i]:.2f}]" for m in (A, B)] if rob else [])
                      + [f"{tr['roi_window'][i]:.2f}"] for i, c in enumerate(CH)]))
     if rob:
@@ -124,39 +130,48 @@ def main():
                " That range is not a credible interval."]
         md += ["", table(["Robyn", "Model", "Candidates", "R² train", "R² validation", "R² test", "Lift MAPE"],
                          [[m, rob[m]["solution"], rob[m]["candidates"], *(f"{rob[m][x]:.2f}" for x in ("rsq_train", "rsq_val", "rsq_test", "mape_lift"))] for m in (A, B)])]
+    extra = [m for m in ("precise_all", "true_demand") if m in run["models"]]
+    NAMES = {A: "no test", B: "calibrated", H: "hypothetical precise test on one channel",
+             "precise_all": "hypothetical precise test on every channel", "true_demand": "no test, true demand instead of the noisy index"}
+    if extra:
+        md += ["", "Two more fits, added after the main results to find out what went wrong. Both use the answer key, so neither is available in practice.", "",
+               table(["Channel", *(NAMES[m] for m in extra), "Truth"],
+                     [[LABEL[c], *(iv(run["models"][m]["roi"], i) for m in extra), f"{tr['roi_window'][i]:.2f}"] for i, c in enumerate(CH)])]
     md += ["", "## Diagnostics", "", table(["Meridian", "Worst R-hat", "Worst R-hat, ROI", "R² national", "wMAPE national"],
-           [[m, *(f"{run['models'][m]['diagnostics'][x]:.3f}" for x in ("max_rhat", "max_rhat_roi", "r_squared_national", "wmape_national"))] for m in (A, B)])]
+           [[m, *(f"{run['models'][m]['diagnostics'][x]:.3f}" for x in ("max_rhat", "max_rhat_roi", "r_squared_national", "wmape_national"))] for m in (A, B, H, *extra)])]
     md += ["", f"## Budget for a {CFG['optimiser']['weeks']}-week quarter, total fixed, each channel within ±{CFG['optimiser']['max_change']:.0%}", ""]
-    for m in (A, B):
+    for m in (A, B, H, *extra):
         x = run["models"][m]
-        md += [f"### {m.capitalize()}", "", table(["Channel", "Current, AED", "Recommended, AED", "Change", "Expected revenue change, AED"],
+        md += [f"### Meridian, {NAMES[m]}", "", table(["Channel", "Current, AED", "Recommended, AED", "Change", "Expected revenue change, AED"],
                [[LABEL[c], f"{run['spend_quarter'][i]:,.0f}", f"{run['spend_quarter'][i] * x['multipliers'][i]:,.0f}", f"{x['multipliers'][i] - 1:+.0%}",
                  iv(x["quarter_change_by_channel"], i, "{:+,.0f}")] for i, c in enumerate(CH)]), "",
                f"Total expected change AED {iv(x['quarter_change'], f='{:+,.0f}')}; probability it is positive {x['prob_change_positive']:.0%}. "
                f"What the simulation would really have paid: AED {x['true_quarter_change']:+,.0f} on AED {tr['quarter_now']:,.0f} of true paid-media revenue.", ""]
-    allr = [run] + reps
-    rows = []
+    allr, rows, better = [run] + reps, [], {B: 0, H: 0}
     for r in allr:
         j, tt = CH.index(r["geo_test"]["channel"]), np.array(r["truth"]["roi_window"])
-        e = {m: np.abs(np.array(r["models"][m]["roi"]["median"]) - tt) for m in (A, B)}
-        sp = np.array(r["spend_window"]) / sum(r["spend_window"])
-        rows.append([r["seed"], LABEL[r["geo_test"]["channel"]], f"{r['geo_test']['roi']:.2f} ± {r['geo_test']['se']:.2f}",
-                     f"{r['models'][A]['roi']['median'][j]:.2f}", f"{r['models'][B]['roi']['median'][j]:.2f}", f"{tt[j]:.2f}",
-                     "yes" if e[B][j] < e[A][j] else "no", f"{e[A] @ sp:.2f}", f"{e[B] @ sp:.2f}",
-                     f"{r['models'][A]['true_quarter_change']:+,.0f}", f"{r['models'][B]['true_quarter_change']:+,.0f}",
-                     f"{max(r['models'][m]['diagnostics']['max_rhat'] for m in (A, B)):.2f}"])
+        ms = r["models"]
+        gap = {m: abs(ms[m]["roi"]["median"][j] - tt[j]) for m in ms}
+        for m in better:
+            better[m] += gap[m] < gap[A]
+        rows.append([r["seed"], LABEL[r["geo_test"]["channel"]], f"{tt[j]:.2f}",
+                     f"{r['geo_test']['roi']:.2f} ± {r['geo_test']['se']:.2f}", f"{r['precise_test']['roi']:.2f} ± {r['precise_test']['se']:.2f}",
+                     *(iv(ms[m]["roi"], j) for m in (A, B, H)), *(f"{ms[m]['true_quarter_change']:+,.0f}" for m in (A, B, H)),
+                     f"{max(ms[m]['diagnostics']['max_rhat'] for m in (A, B, H)):.2f}"])
     md += [f"## The same steps on {len(allr)} simulated histories", "",
-           table(["Seed", "Channel tested", "Test ROI ± SE", "Before", "After", "True", "Closer after test", "Mean ROI error before", "after",
-                  "True gain from budget, before", "after", "Worst R-hat"], rows), "",
-           "Mean ROI error is the spend-weighted absolute gap between median and truth over the five channels.", ""]
+           table(["Seed", "Channel tested", "True ROI", "Test ROI ± SE", "Precise test ± SE", "No test", "Calibrated", "Precise",
+                  "True gain, no test", "True gain, calibrated", "True gain, precise", "Worst R-hat"], rows), "",
+           f"The tested channel's median moved closer to the truth in {better[B]} of {len(allr)} histories with the real test and {better[H]} with the precise one. "
+           "Gains are what each recommended budget would really have earned over the quarter, in AED.", ""]
     md += ["## Would the test have worked? 400 fresh histories per row", "",
-           table(["Volume", "Channel", "True ROI", "Mean estimate", "Spread of estimates (SD)", "95% interval covers truth", "Test finds a positive effect"],
-                 [[f"{p['volume_scale']}x", LABEL[p["channel"]], p["true_roi"], f"{p['mean_estimate']:.2f}", f"{p['sd_estimate']:.2f}",
+           table(["Volume", "Weeks off", "Channel", "True ROI", "Mean estimate", "Spread of estimates (SD)", "95% interval covers truth", "Test finds a positive effect"],
+                 [[f"{p['volume_scale']}x", p["test_weeks"], LABEL[p["channel"]], p["true_roi"], f"{p['mean_estimate']:.2f}", f"{p['sd_estimate']:.2f}",
                    f"{p['coverage_95']:.0%}", f"{p['share_significant']:.0%}"] for p in json.loads((RES / "test_power.json").read_text())]), ""]
     (HERE / "results.md").write_text("\n".join(md))
     f = RES / "figures"
     f.mkdir(exist_ok=True)
     (f / "roi.svg").write_text(fig_roi(run))
+    (f / "roi_phone.svg").write_text(fig_roi(run, phone=True))
     panels, unit = fig_curves(run)
     (f / "curves.html").write_text(panels)
     print("\n".join(md), "\ncurve unit:", unit)
