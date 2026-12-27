@@ -1,0 +1,57 @@
+# Simulation parameters for the calibrated MMM project. Wadi & Weft is a FICTIONAL retailer.
+# Every value is an input chosen by hand before any model was fitted. None is a real benchmark.
+#
+# Why a second simulation: the warehouse holds 13 weeks, which is too short to separate season,
+# carryover and saturation. This one keeps the warehouse's channel mix and order value, and makes
+# the business longer (156 weeks) and larger (volume_scale).
+
+seed: 20261227
+
+time:
+  first_week: "2023-09-04"      # Mondays
+  model_weeks: 156              # what the MMM is allowed to see
+  test_weeks: 8                 # channel switched off in half the zones
+  cooldown_weeks: 4             # back on, still measuring, so carryover can finish
+  max_lag: 8
+
+zones: 20                       # delivery zones
+volume_scale: 12                # 1 = the warehouse's order volume
+
+# Per week at volume_scale 1, from the warehouse: 1,774 web orders and AED 592 per Google order over 90 days
+baseline_orders_per_week: 94    # orders with no paid web media behind them
+aov_aed: 592
+order_value_cv: 0.7
+
+demand:                         # log scale. Drives orders AND the spend of channels that follow demand
+  annual_amplitude: 0.18
+  national_ar: {rho: 0.95, sd: 0.05}
+  zone_ar: {rho: 0.90, sd: 0.05}
+  index_noise_sd: 0.05          # the analyst sees demand only through a noisy index
+
+spend_noise:                    # log scale
+  national_ar: {rho: 0.70, sd: 0.22}
+  zone_sd: 0.18
+
+# spend: AED per week at volume_scale 1 (warehouse daily budgets x 7).
+# roi: true revenue per AED over the modelling window, against zero spend.
+# alpha: weekly carryover. ec50: spend at half of maximum effect, as a multiple of average spend.
+# follows_demand: how strongly spend moves with demand.
+channels:
+  google_brand:     {label: "Google brand search",   spend: 1260, roi: 0.8, alpha: 0.2, ec50: 0.6, follows_demand: 1.5}
+  google_generic:   {label: "Google generic search", spend: 2940, roi: 2.2, alpha: 0.3, ec50: 1.5, follows_demand: 0.3}
+  google_pmax:      {label: "Performance Max",       spend: 3640, roi: 1.6, alpha: 0.3, ec50: 1.2, follows_demand: 0.6}
+  meta_prospecting: {label: "Meta prospecting",      spend: 4370, roi: 2.6, alpha: 0.6, ec50: 2.0, follows_demand: 0.0}
+  meta_retargeting: {label: "Meta retargeting",      spend: 1928, roi: 0.9, alpha: 0.3, ec50: 0.5, follows_demand: 1.2}
+
+model:
+  chains: 4
+  adapt: 500
+  burnin: 500
+  keep: 1000
+
+optimiser:
+  weeks: 13                     # next quarter's budget, on the last 13 weeks' pattern
+  max_change: 0.30
+
+repeats:
+  seeds: [101, 102, 103, 104, 105, 106, 107, 108]
