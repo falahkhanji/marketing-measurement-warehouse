@@ -49,5 +49,5 @@ The simulation's returns, noise and spend were fixed before any model was fitted
 1. The geo test first used geo-based regression. On 400 fresh histories it read low, so it was replaced by a paired growth comparison before any model result existed.
 2. Meridian's default of one knot per week did not converge on the first full run (R-hat 1.48). One knot per two weeks did, and is the closest to the default of the three settings tried. The choice looked at R-hat only. `results/default_knots_seed_101.json` keeps the run that failed; it comes from an earlier draw of the simulation, so don't compare its numbers with the others.
 3. Start dates moved back a year and every history now runs 60 weeks past the modelling window, so tests of different lengths share one history.
-4. Repeats were cut from eight to five for run time, before any of them had been scored.
+4. Repeats were cut from eight to five for run time. The only one scored by then was seed 101, on the run that failed to converge.
 5. The hypothetical precise test was added after seeing how weak a 20-zone test is. The `precise_all` and `true_demand` fits were added after the main results, to find out why the budget came out wrong.

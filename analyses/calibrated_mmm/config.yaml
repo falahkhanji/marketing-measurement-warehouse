@@ -58,7 +58,7 @@ optimiser:
   max_change: 0.30
 
 repeats:
-  seeds: [101, 102, 103, 104, 105]   # planned as eight, cut to five for run time before any was scored
+  seeds: [101, 102, 103, 104, 105]   # planned as eight, cut to five for run time
 
 # A hypothetical third fit: the same channel, tested far more precisely than 20 zones allow.
 # The result is drawn from the true ROI, so it shows what a decisive test is worth. It is not a test anyone ran.
