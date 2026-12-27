@@ -1,0 +1,102 @@
+[
+ {
+  "volume_scale": 1,
+  "channel": "google_brand",
+  "true_roi": 0.8,
+  "mean_estimate": 0.8940792772687002,
+  "sd_estimate": 10.47712207245842,
+  "median_se": 9.374362792413539,
+  "coverage_95": 0.9525,
+  "share_significant": 0.015
+ },
+ {
+  "volume_scale": 1,
+  "channel": "google_generic",
+  "true_roi": 2.2,
+  "mean_estimate": 2.1217195398400572,
+  "sd_estimate": 4.406773707882362,
+  "median_se": 4.041226080238774,
+  "coverage_95": 0.9575,
+  "share_significant": 0.0275
+ },
+ {
+  "volume_scale": 1,
+  "channel": "google_pmax",
+  "true_roi": 1.6,
+  "mean_estimate": 1.5578319448863744,
+  "sd_estimate": 3.606603852802672,
+  "median_se": 3.392142288931095,
+  "coverage_95": 0.96,
+  "share_significant": 0.0275
+ },
+ {
+  "volume_scale": 1,
+  "channel": "meta_prospecting",
+  "true_roi": 2.6,
+  "mean_estimate": 2.481819650205746,
+  "sd_estimate": 2.916272242081405,
+  "median_se": 2.7302202161704865,
+  "coverage_95": 0.9575,
+  "share_significant": 0.0575
+ },
+ {
+  "volume_scale": 1,
+  "channel": "meta_retargeting",
+  "true_roi": 0.9,
+  "mean_estimate": 1.214708931643896,
+  "sd_estimate": 7.08735578218786,
+  "median_se": 6.345922874523342,
+  "coverage_95": 0.965,
+  "share_significant": 0.0125
+ },
+ {
+  "volume_scale": 12,
+  "channel": "google_brand",
+  "true_roi": 0.8,
+  "mean_estimate": 0.9841467875669061,
+  "sd_estimate": 4.421508365890431,
+  "median_se": 4.033476141243902,
+  "coverage_95": 0.9425,
+  "share_significant": 0.04
+ },
+ {
+  "volume_scale": 12,
+  "channel": "google_generic",
+  "true_roi": 2.2,
+  "mean_estimate": 2.3403576469909724,
+  "sd_estimate": 2.0888606065742175,
+  "median_se": 1.7623207685544549,
+  "coverage_95": 0.9475,
+  "share_significant": 0.205
+ },
+ {
+  "volume_scale": 12,
+  "channel": "google_pmax",
+  "true_roi": 1.6,
+  "mean_estimate": 1.6581111630665037,
+  "sd_estimate": 1.5747594221051606,
+  "median_se": 1.4684598086149403,
+  "coverage_95": 0.9425,
+  "share_significant": 0.1625
+ },
+ {
+  "volume_scale": 12,
+  "channel": "meta_prospecting",
+  "true_roi": 2.6,
+  "mean_estimate": 2.5199157561336127,
+  "sd_estimate": 1.3629407367318045,
+  "median_se": 1.2304690400868408,
+  "coverage_95": 0.93,
+  "share_significant": 0.4175
+ },
+ {
+  "volume_scale": 12,
+  "channel": "meta_retargeting",
+  "true_roi": 0.9,
+  "mean_estimate": 0.9845245407414809,
+  "sd_estimate": 3.1041041741235564,
+  "median_se": 2.749679933164606,
+  "coverage_95": 0.9425,
+  "share_significant": 0.0575
+ }
+]

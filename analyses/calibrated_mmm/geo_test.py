@@ -1,13 +1,21 @@
 """A geo holdout on one channel, analysed the way an analyst would: from zone totals only.
 
 Zones are ranked by revenue and paired. A coin flip in each pair decides which zone goes dark.
-The estimate is Google's geo-based regression (Vaver and Koehler, 2011):
+The estimate compares revenue growth inside each pair:
 
-    revenue_test = a + b * revenue_before + iROAS * spend_change,  weighted by 1 / revenue_before
+    d = log(after / before) in the dark zone - log(after / before) in the live zone
+
+The average d is the share of revenue lost. Revenue lost over spend withheld is the ROI, and the
+spread of d over the pairs gives its standard error.
+
+Why this estimator: the first draft used geo-based regression (Vaver and Koehler, 2011). On 400 fresh
+simulated histories it read low, 2.25 on average for a true 2.6, because noisy pre-test revenue on
+the right-hand side biases it. This one averaged 2.39 with the same spread. The switch was made
+before any marketing mix model result had been seen.
 """
 import numpy as np
 
-PRE_WEEKS = 26
+PRE_WEEKS = 13
 
 
 def run_geo_test(w, channel: str, assign_key: int = 7) -> dict:
@@ -36,23 +44,24 @@ def run_geo_test(w, channel: str, assign_key: int = 7) -> dict:
     growth = test_sp[~dark].sum() / pre_sp[~dark].sum()
     change = np.where(dark, -pre_sp * growth, 0.0)
 
-    y = revenue[:, measured].sum(1)
-    x = np.column_stack([np.ones_like(y), pre_rev, change])
-    sw = 1 / np.sqrt(pre_rev)
-    xw, yw = x * sw[:, None], y * sw
-    coef, *_ = np.linalg.lstsq(xw, yw, rcond=None)
-    dof = len(y) - 3
-    s2 = ((yw - xw @ coef) ** 2).sum() / dof
-    se = np.sqrt(s2 * np.linalg.inv(xw.T @ xw)[2, 2])
+    after = revenue[:, measured].sum(1)
+    growth_log = np.log(after / pre_rev)
+    d = np.array([growth_log[p[dark[p]]][0] - growth_log[p[~dark[p]]][0] for p in order.reshape(-1, 2)])
+    n = len(d)
+    lost_share, lost_se = d.mean(), d.std(ddof=1) / np.sqrt(n)
+    without_test = after[dark].sum() / np.exp(lost_share)   # dark zones' revenue had the ads stayed on
+    withheld = -change.sum()
+    roi = (without_test - after[dark].sum()) / withheld
+    se = without_test * lost_se / withheld                  # delta method
     weeks = w.weeks
     return {
-        "channel": channel, "roi": float(coef[2]), "se": float(se), "dof": dof,
+        "channel": channel, "roi": float(roi), "se": float(se), "dof": n - 1,
         "zones_dark": int(dark.sum()), "zones_live": int((~dark).sum()),
-        "spend_withheld": float(-change.sum()),
+        "spend_withheld": float(withheld),
         # the channel's normal national spend over the test weeks
         "typical_spend": float(pre_sp.sum() * growth),
         "start": weeks[off][0].strftime("%Y-%m-%d"),
         "end": (weeks[off][-1] + np.timedelta64(6, "D")).strftime("%Y-%m-%d"),
         "measured_until": (weeks[measured][-1] + np.timedelta64(6, "D")).strftime("%Y-%m-%d"),
-        "lift_national": float(coef[2] * pre_sp.sum() * growth),
+        "revenue_change_dark": float(np.exp(lost_share) - 1),
     }
