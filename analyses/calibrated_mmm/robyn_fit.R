@@ -1,6 +1,6 @@
 # Fit Robyn on the national weekly totals, without and with the geo test.
 #
-#   Rscript robyn_fit.R results/national_weekly.csv results/seed_20261227.json results/robyn.json
+#   Rscript robyn_fit.R results/national_weekly.csv results/geo_test.json results/robyn.json
 #
 # Model choice, fixed before running: of the Pareto-optimal candidates, take the one closest to the
 # origin on Robyn's own error scores (each scaled 0-1). The spread of ROI over all the candidates is

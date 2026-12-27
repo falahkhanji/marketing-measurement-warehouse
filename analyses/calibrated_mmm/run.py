@@ -2,8 +2,8 @@
 
     python run.py --seed 20261227
 
-Writes results/seed_<seed>.json, plus the national table and test result that robyn_fit.R reads.
-Nothing here reads the true returns except the block marked SCORING, which runs last.
+Writes results/seed_<seed>.json. The main seed also writes the national table and test result robyn_fit.R reads.
+Nothing here reads the true returns except the hypothetical precise test and the block marked SCORING.
 """
 import argparse
 import json
@@ -81,10 +81,27 @@ def main():
     out["selection_score"] = (width * spend.to_numpy()).tolist()
     test = run_geo_test(w, channels[int(np.argmax(out["selection_score"]))])
     out["geo_test"] = test
+    res = HERE / "results"
+    res.mkdir(exist_ok=True)
+    if seed == cfg["seed"]:
+        nat = df.groupby("time").agg({"revenue": "sum", **{c: "sum" for c in channels}}).reset_index()
+        idx = (df["demand_index"] * df["population"]).groupby(df["time"]).sum() / w.population.sum()
+        nat["demand_index"] = idx.to_numpy()
+        nat.to_csv(res / "national_weekly.csv", index=False)
+        (res / "geo_test.json").write_text(json.dumps({"channels": channels, "geo_test": test}, indent=1))
     cal = mf.fit(df, cfg, seed, test)
     prior = np.asarray(cal.inference_data.prior["roi_m"]).reshape(-1, len(channels))
     out["calibrated_prior_roi"] = summary(prior)
     record("calibrated", cal)
+
+    # Hypothetical: what a much more precise test of the same channel would do. Reads the truth by design.
+    k = channels.index(test["channel"])
+    window = slice(w.burn, w.burn + cfg["time"]["model_weeks"])
+    true_roi = w.media_revenue(w.spend)[k][:, window].sum() / w.spend[k][:, window].sum()
+    se = test["se"] / cfg["precise_test"]["se_divisor"]
+    precise = {**test, "se": se, "roi": float(true_roi + se * np.random.default_rng([seed, 99]).normal())}
+    out["precise_test"] = {"roi": precise["roi"], "se": se}
+    record("precise", mf.fit(df, cfg, seed, precise))
 
     # ---------------- SCORING: the only place the answer key is read ----------------
     s = slice(w.burn, w.burn + cfg["time"]["model_weeks"])
@@ -101,14 +118,7 @@ def main():
         m["true_quarter_change"] = float((true_quarter(m["multipliers"]) - base).sum())
     out["minutes"] = round((time.time() - t0) / 60, 1)
 
-    res = HERE / "results"
-    res.mkdir(exist_ok=True)
     (res / f"seed_{seed}.json").write_text(json.dumps(out, indent=1))
-    if seed == cfg["seed"]:
-        nat = df.groupby("time").agg({"revenue": "sum", **{c: "sum" for c in channels}}).reset_index()
-        idx = (df["demand_index"] * df["population"]).groupby(df["time"]).sum() / w.population.sum()
-        nat["demand_index"] = idx.to_numpy()
-        nat.to_csv(res / "national_weekly.csv", index=False)
     print(seed, "done in", out["minutes"], "min")
 
 

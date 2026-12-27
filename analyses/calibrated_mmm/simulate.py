@@ -81,7 +81,7 @@ def simulate(cfg: dict, seed: int, volume_scale: float | None = None) -> World:
     rng = np.random.default_rng(seed)
     t, scale = cfg["time"], volume_scale or cfg["volume_scale"]
     burn = t["max_lag"]  # warm-up weeks so carryover exists in the first modelled week
-    n = burn + t["model_weeks"] + t["test_weeks"] + t["cooldown_weeks"]
+    n = burn + t["model_weeks"] + t["horizon_weeks"]
     weeks = pd.date_range(pd.Timestamp(t["first_week"]) - pd.Timedelta(weeks=burn), periods=n, freq="7D")
     z = cfg["zones"]
 

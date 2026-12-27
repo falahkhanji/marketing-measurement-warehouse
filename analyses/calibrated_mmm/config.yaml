@@ -8,10 +8,11 @@
 seed: 20261227
 
 time:
-  first_week: "2023-09-04"      # Mondays
+  first_week: "2022-09-05"      # Mondays
   model_weeks: 156              # what the MMM is allowed to see
   test_weeks: 8                 # channel switched off in half the zones
   cooldown_weeks: 4             # back on, still measuring, so carryover can finish
+  horizon_weeks: 60             # weeks simulated after the modelling window, so tests of any length share one history
   max_lag: 8
 
 zones: 20                       # delivery zones
@@ -44,14 +45,22 @@ channels:
   meta_retargeting: {label: "Meta retargeting",      spend: 1928, roi: 0.9, alpha: 0.3, ec50: 0.5, follows_demand: 1.2}
 
 model:
+  # One knot per two weeks. Meridian's default, one per week, did not converge (R-hat 1.48 on the
+  # first full run, limit 1.2). Of 26, 39 and 78 knots, all converged; 78 is the closest to the default.
+  knots: 78
   chains: 4
   adapt: 500
   burnin: 500
-  keep: 1000
+  keep: 500
 
 optimiser:
   weeks: 13                     # next quarter's budget, on the last 13 weeks' pattern
   max_change: 0.30
 
 repeats:
-  seeds: [101, 102, 103, 104, 105, 106, 107, 108]
+  seeds: [101, 102, 103, 104, 105]   # planned as eight, cut to five for run time before any was scored
+
+# A hypothetical third fit: the same channel, tested far more precisely than 20 zones allow.
+# The result is drawn from the true ROI, so it shows what a decisive test is worth. It is not a test anyone ran.
+precise_test:
+  se_divisor: 4

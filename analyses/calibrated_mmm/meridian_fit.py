@@ -35,7 +35,8 @@ def fit(df: pd.DataFrame, cfg: dict, seed: int, test: dict | None = None):
     prior = prior_distribution.PriorDistribution()
     if test:
         prior = prior_distribution.PriorDistribution(roi_m=experiment_prior(data, test).roi_m)
-    m = model.Meridian(input_data=data, model_spec=spec.ModelSpec(prior=prior, max_lag=cfg["time"]["max_lag"]))
+    m = model.Meridian(input_data=data, model_spec=spec.ModelSpec(prior=prior, max_lag=cfg["time"]["max_lag"],
+                                                                  knots=cfg["model"]["knots"]))
     k = cfg["model"]
     m.sample_prior(500, seed=seed)
     m.sample_posterior(k["chains"], k["adapt"], k["burnin"], k["keep"], seed=seed)

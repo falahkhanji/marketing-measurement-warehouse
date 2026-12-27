@@ -18,12 +18,13 @@ import numpy as np
 PRE_WEEKS = 13
 
 
-def run_geo_test(w, channel: str, assign_key: int = 7) -> dict:
+def run_geo_test(w, channel: str, test_weeks: int | None = None, assign_key: int = 7) -> dict:
     t = w.cfg["time"]
+    length = test_weeks or t["test_weeks"]
     i = w.channels.index(channel)
     start = w.burn + t["model_weeks"]
-    off = slice(start, start + t["test_weeks"])
-    measured = slice(start, start + t["test_weeks"] + t["cooldown_weeks"])
+    off = slice(start, start + length)
+    measured = slice(start, start + length + t["cooldown_weeks"])
     before = slice(start - PRE_WEEKS, start)
 
     history = w.observe(w.spend, noise_key=1)          # same history the MMM saw
